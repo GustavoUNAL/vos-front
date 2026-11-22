@@ -780,12 +780,11 @@ export async function switchCompany(
 export async function enterPlatformCompany(
   base: string,
   companyId: string,
-  reason: string,
 ): Promise<LoginResponse> {
   const res = await apiFetch(`${base}/auth/platform/enter-company`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ companyId, reason }),
+    body: JSON.stringify({ companyId }),
   })
   if (!res.ok) throw new Error(await parseJsonError(res))
   const out = (await res.json()) as LoginResponse

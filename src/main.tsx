@@ -13,6 +13,8 @@ import { PublicShopApp } from './shop/PublicShopApp'
 import { isPublicShopRoute } from './shop/shopApi'
 import { PublicBookingApp } from './booking/PublicBookingApp'
 import { isPublicBookingRoute } from './booking/bookingApi'
+import { Capacitor } from '@capacitor/core'
+import { startNativeShell } from './lib/nativeShell'
 
 function RootApp() {
   if (isPublicShopRoute()) {
@@ -28,13 +30,15 @@ function RootApp() {
   )
 }
 
+startNativeShell()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RootApp />
   </StrictMode>,
 )
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
   })

@@ -10,6 +10,7 @@ import { mobileViewClass } from './mobile/mobileView'
 import { type CSSProperties } from 'react'
 import { useSessionUser } from '../hooks/useSessionUser'
 import { OperationsPulse } from './OperationsPulse'
+import { CompanyJournal } from './CompanyJournal'
 
 export function OdooHomeScreen({
   onOpenApp,
@@ -58,7 +59,10 @@ export function OdooHomeScreen({
       {baseUrl ? (
         <OperationsPulse baseUrl={baseUrl} onOpenApp={onOpenApp} companyName={company} />
       ) : null}
-      <ul className="odoo-home__grid">
+      <div className="odoo-home__workspace">
+        <section className="odoo-home__modules" aria-label="Módulos de la empresa">
+          <h2 className="odoo-home__section">Módulos</h2>
+          <ul className="odoo-home__grid">
         {apps.map((app, index) => {
           const art = landingIcon(app.view)
           return (
@@ -80,7 +84,10 @@ export function OdooHomeScreen({
           </li>
           )
         })}
-      </ul>
+          </ul>
+        </section>
+        {baseUrl ? <CompanyJournal baseUrl={baseUrl} /> : null}
+      </div>
     </div>
   )
 }

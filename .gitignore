@@ -29,3 +29,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# App iOS (Capacitor). El proyecto Xcode sí se versiona; la copia web y los builds no.
+ios/App/Pods
+ios/App/App/public
+ios/DerivedData
+ios/App/build
+*.xcuserstate

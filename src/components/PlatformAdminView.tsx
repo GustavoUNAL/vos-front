@@ -41,7 +41,6 @@ type Tab = 'overview' | 'companies' | 'users' | 'requests'
 type AdminScreen = 'hub' | 'panel'
 type RequestFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
 
-const SUPPORT_NAV_REASON = 'Navegación de soporte desde el menú de la plataforma'
 
 function platformScreenFromHash(): AdminScreen {
   const raw = (window.location.hash ?? '').replace(/^#/, '').split('?')[0] ?? ''
@@ -411,7 +410,7 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
     setExitMenuOpen(false)
     setError(null)
     try {
-      const res = await enterPlatformCompany(baseUrl, companyId, SUPPORT_NAV_REASON)
+      const res = await enterPlatformCompany(baseUrl, companyId)
       onEnterCompany(res.user, view)
       window.location.hash = buildCompanyViewHash(company.slug, view)
     } catch (err) {
@@ -834,7 +833,7 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
                   <p className="odoo-home__brand muted small">{BRAND_NAME}</p>
                   <h1 className="odoo-home__title">Hola, {firstNameOf(user.name)}</h1>
                   <p className="odoo-home__lead muted">
-                    Entrá a una empresa o abrí el panel para gestionar la plataforma.
+                    Cada empresa abre su propia ruta. Desde ahí se despliegan sus módulos.
                   </p>
                 </header>
 
@@ -859,6 +858,7 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
                           <span>
                             {c.membersCount} personas · {c.salesCount} ventas
                           </span>
+                          <span className="platform-hub__route">e/{c.slug}</span>
                         </span>
                         <span
                           className={`platform-hub__plan${
