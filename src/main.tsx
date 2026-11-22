@@ -15,6 +15,7 @@ import { PublicBookingApp } from './booking/PublicBookingApp'
 import { isPublicBookingRoute } from './booking/bookingApi'
 import { Capacitor } from '@capacitor/core'
 import { startNativeShell } from './lib/nativeShell'
+import { consumeNativeHandoff } from './lib/nativeHandoff'
 
 /**
  * Google Identity Services trata 127.0.0.1 y localhost como orígenes distintos.
@@ -29,6 +30,9 @@ if (
   next.hostname = 'localhost'
   window.location.replace(next.toString())
 }
+
+/** Sesión inyectada desde VOS IA iOS nativo (antes de montar React). */
+consumeNativeHandoff()
 
 function RootApp() {
   if (isPublicShopRoute()) {
