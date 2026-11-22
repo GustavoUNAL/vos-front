@@ -101,17 +101,17 @@ export function LoginView({ baseUrl, onLogin, initialMessage }: Props) {
             <p className="public-auth__or">o con su correo</p>
 
             <Label>
-              <span>Email</span>
+              <span>Usuario o correo</span>
               <Input
-                type="email"
-                inputMode="email"
+                type="text"
+                inputMode="text"
                 enterKeyHint="next"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username"
                 required
                 disabled={submitting}
-                placeholder="tu@empresa.com"
+                placeholder="admin o tu@empresa.com"
               />
             </Label>
 
