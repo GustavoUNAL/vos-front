@@ -111,7 +111,7 @@ export function LoginView({ baseUrl, onLogin, initialMessage }: Props) {
                 autoComplete="username"
                 required
                 disabled={submitting}
-                placeholder="admin o tu@empresa.com"
+                placeholder="omar o tu@empresa.com"
               />
             </Label>
 
