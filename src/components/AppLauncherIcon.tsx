@@ -21,6 +21,8 @@ export type LauncherIconView =
   | 'settings'
   | 'customers'
   | 'services'
+  | 'aura'
+  | 'notes'
 
 export function AppLauncherIcon({
   view,
@@ -309,6 +311,30 @@ export function AppLauncherIcon({
           <circle cx="17.5" cy="17.5" r="2.2" stroke="currentColor" strokeWidth="1.35" />
         </svg>
       )
+    case 'aura':
+      return (
+        <svg className={c} viewBox="0 0 64 64" fill="none" aria-hidden>
+          <rect x="16" y="22" width="32" height="26" rx="8" stroke="currentColor" strokeWidth="2.5" />
+          <circle cx="26" cy="34" r="4" fill="currentColor" />
+          <circle cx="38" cy="34" r="4" fill="currentColor" />
+          <path d="M28 42h8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M32 12v10M22 16h20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="32" cy="10" r="3" fill="currentColor" />
+        </svg>
+      )
+    case 'notes':
+      return (
+        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path
+            d="M6 3.5h9.5L18.5 7v13.5H6V3.5Z"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinejoin="round"
+          />
+          <path d="M15.5 3.5V7H18.5" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+          <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+        </svg>
+      )
     default:
       return null
   }
@@ -325,4 +351,6 @@ export const LAUNCHER_GROUP_CLASS: Record<NavGroupId, string> = {
   finance: 'app-launcher-tile--finance',
   data: 'app-launcher-tile--data',
   booking: 'app-launcher-tile--booking',
+  aura: 'app-launcher-tile--aura',
+  notes: 'app-launcher-tile--notes',
 }

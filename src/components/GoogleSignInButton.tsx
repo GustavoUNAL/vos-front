@@ -11,7 +11,14 @@ const VOS_GOOGLE_CLIENT_ID =
  */
 function resolveGoogleClientId(): string {
   const fromEnv = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? ''
-  if (!fromEnv || VOS_GOOGLE_CLIENT_ID.endsWith(fromEnv)) return VOS_GOOGLE_CLIENT_ID
+  if (!fromEnv) return VOS_GOOGLE_CLIENT_ID
+  // ID truncado por expansión de shell ($9) → usar el canónico
+  if (
+    fromEnv === '205255049-3gtmvp6m0k9hr8repro9gd0d9ad23qsi.apps.googleusercontent.com' ||
+    VOS_GOOGLE_CLIENT_ID.endsWith(fromEnv)
+  ) {
+    return VOS_GOOGLE_CLIENT_ID
+  }
   if (/^\d{8,}-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(fromEnv)) return fromEnv
   return VOS_GOOGLE_CLIENT_ID
 }

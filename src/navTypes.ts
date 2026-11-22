@@ -9,3 +9,5 @@ export type NavGroupId =
   | 'finance'
   | 'data'
   | 'booking'
+  | 'aura'
+  | 'notes'

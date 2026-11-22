@@ -2,7 +2,7 @@ import { PLATFORM_MODE, SALES_FLOOR_ONLY } from '../appScope'
 import type { AuthUser } from '../api'
 import type { LauncherIconView } from '../components/AppLauncherIcon'
 import type { NavGroupId } from '../navTypes'
-import { canAccessView, canViewFinance, canViewProjects, canViewTasks, companyToolLabel, hasBookingModule, isBookingLedCompany } from './permissions'
+import { activeBusinessType, canAccessView, canViewFinance, canViewProjects, canViewTasks, companyToolLabel, hasBookingModule, isBookingLedCompany } from './permissions'
 
 export type LauncherApp = {
   view: LauncherIconView
@@ -36,6 +36,23 @@ export function buildLauncherApps(options?: {
         apps.push({ view: 'analytics', label: 'Finanzas', group: 'finance' })
       }
       return apps.filter((app) => canAccessView(user, app.view))
+    }
+    if (activeBusinessType(user) === 'personal' || user?.companyId === 'seed-main') {
+      // Secuencia Main: Aura → Notas → Pendientes → Agenda → Proyectos → Dinero
+      const apps: LauncherApp[] = [
+        { view: 'aura', label: 'Aura', group: 'aura' },
+        { view: 'notes', label: 'Notas', group: 'notes' },
+        { view: 'tasks', label: 'Pendientes', group: 'tasks' },
+        { view: 'booking', label: 'Agenda', group: 'booking' },
+        { view: 'projects', label: 'Proyectos', group: 'projects' },
+        { view: 'analytics', label: 'Dinero', group: 'finance' },
+      ]
+      return apps
+        .filter((app) => canAccessView(user, app.view))
+        .map((app) => ({
+          ...app,
+          label: companyToolLabel(user, app.view, app.label),
+        }))
     }
     const apps: LauncherApp[] = [
       { view: 'products', label: 'Catálogo', group: 'catalog' },

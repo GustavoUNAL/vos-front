@@ -126,9 +126,28 @@
     padding-inline: 0.15rem;
   }
 
-  .mobile-view.odoo-home .odoo-home__grid {
+  .mobile-view.odoo-home .odoo-home__workspace--centered {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .mobile-view.odoo-home .odoo-home__modules--sequence .odoo-home__section {
+    text-align: center;
+  }
+
+  .mobile-view.odoo-home .odoo-home__sequence-hint {
+    margin-bottom: 0.85rem;
+    padding-inline: 0.35rem;
+    font-size: 0.7rem;
+  }
+
+  .mobile-view.odoo-home .odoo-home__grid,
+  .mobile-view.odoo-home .odoo-home__modules--sequence .odoo-home__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.55rem 0.35rem;
+    max-width: 22rem;
+    margin-inline: auto;
+    justify-content: center;
   }
 
   .mobile-view.odoo-home .odoo-app-tile {
@@ -152,12 +171,16 @@
   .mobile-view.odoo-home .odoo-app-tile__label {
     font-size: 0.66rem;
     line-height: 1.2;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
     max-width: 100%;
     word-break: break-word;
+  }
+
+  .mobile-view.odoo-home .odoo-app-tile__step {
+    font-size: 0.58rem;
   }
 
   /* ——— Inicio (legacy home-dashboard) ——— */
@@ -1109,9 +1132,11 @@
     min-height: 2.45rem;
   }
 
-  .mobile-view.odoo-home .odoo-home__grid {
+  .mobile-view.odoo-home .odoo-home__grid,
+  .mobile-view.odoo-home .odoo-home__modules--sequence .odoo-home__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem 0.28rem;
+    max-width: 20rem;
   }
 
   .mobile-view.odoo-home .odoo-app-tile__icon {

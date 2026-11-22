@@ -2525,6 +2525,48 @@ export async function askBusinessAssistant(
   return res.json() as Promise<{ answer: string }>
 }
 
+export type AuraAskMode = 'chat' | 'call'
+
+export type AuraAskResponse = {
+  answer: string
+  assistantName?: string
+  engine?: string
+  actions?: string[]
+  mode?: AuraAskMode
+  voiceHint?: { gender: string; style: string; lang: string }
+}
+
+/** Aura (vida personal / Main). mode=call → respuestas cortas para TTS. */
+export async function askAura(
+  base: string,
+  question: string,
+  mode: AuraAskMode = 'chat',
+): Promise<AuraAskResponse> {
+  const res = await apiFetch(`${base}/personal/aura/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, mode }),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<AuraAskResponse>
+}
+
+export async function clearAuraHistory(base: string): Promise<void> {
+  const res = await apiFetch(`${base}/personal/aura/history`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+}
+
+/** Main / businessType=personal → vida con Aura. */
+export function isPersonalLifeCompany(user: AuthUser | null | undefined): boolean {
+  if (!user) return false
+  if (user.companyId === 'seed-main') return true
+  const current = user.companies?.find((c) => c.id === user.companyId)
+  const bt = (current?.businessType || '').toLowerCase()
+  if (bt === 'personal') return true
+  const slug = (user.companySlug || current?.slug || '').toLowerCase()
+  return slug === 'main'
+}
+
 export async function askLandingAssistant(
   base: string,
   question: string,

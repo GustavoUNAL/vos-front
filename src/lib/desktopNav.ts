@@ -1,7 +1,7 @@
 import { PLATFORM_MODE, SALES_FLOOR_ONLY } from '../appScope'
 import type { AuthUser } from '../api'
 import type { NavGroupId } from '../navTypes'
-import { canAccessView, canViewFinance, canViewProjects, canViewTasks, companyToolLabel, hasBookingModule, isBookingLedCompany } from './permissions'
+import { activeBusinessType, canAccessView, canViewFinance, canViewProjects, canViewTasks, companyToolLabel, hasBookingModule, isBookingLedCompany } from './permissions'
 
 export type DesktopNavLink = {
   view: string
@@ -59,6 +59,48 @@ export function buildDesktopNavGroups(options: {
           id: 'finance',
           label: 'Finanzas',
           items: [{ view: 'analytics', label: 'Finanzas' }],
+        })
+      }
+      return groups
+        .map((g) => ({
+          ...g,
+          items: g.items.filter((item) => canAccessView(user, item.view)),
+        }))
+        .filter((g) => g.items.length > 0)
+    }
+    if (activeBusinessType(user) === 'personal' || user?.companyId === 'seed-main') {
+      const groups: DesktopNavGroup[] = [
+        {
+          id: 'aura',
+          label: '01 Aura',
+          items: [{ view: 'aura', label: 'Aura' }],
+        },
+        {
+          id: 'notes',
+          label: '02 Notas',
+          items: [{ view: 'notes', label: 'Notas' }],
+        },
+        {
+          id: 'tasks',
+          label: '03 Pendientes',
+          items: [{ view: 'tasks', label: 'Pendientes' }],
+        },
+        {
+          id: 'booking',
+          label: '04 Agenda',
+          items: [{ view: 'booking', label: 'Agenda' }],
+        },
+        {
+          id: 'projects',
+          label: '05 Proyectos',
+          items: [{ view: 'projects', label: 'Proyectos' }],
+        },
+      ]
+      if (options.canViewFinance ?? canViewFinance(user)) {
+        groups.push({
+          id: 'finance',
+          label: '06 Dinero',
+          items: [{ view: 'analytics', label: 'Dinero' }],
         })
       }
       return groups

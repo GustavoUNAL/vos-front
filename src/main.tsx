@@ -16,6 +16,20 @@ import { isPublicBookingRoute } from './booking/bookingApi'
 import { Capacitor } from '@capacitor/core'
 import { startNativeShell } from './lib/nativeShell'
 
+/**
+ * Google Identity Services trata 127.0.0.1 y localhost como orígenes distintos.
+ * El cliente OAuth de VOS autoriza localhost → unificar para evitar origin_mismatch.
+ */
+if (
+  typeof window !== 'undefined' &&
+  window.location.hostname === '127.0.0.1' &&
+  !Capacitor.isNativePlatform()
+) {
+  const next = new URL(window.location.href)
+  next.hostname = 'localhost'
+  window.location.replace(next.toString())
+}
+
 function RootApp() {
   if (isPublicShopRoute()) {
     return <PublicShopApp />

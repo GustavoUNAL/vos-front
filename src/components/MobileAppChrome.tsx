@@ -47,6 +47,8 @@ export type MobileChromeView =
   | 'professionals'
   | 'hours'
   | 'settings'
+  | 'aura'
+  | 'notes'
 
 const SCREEN_TITLE: Record<MobileChromeView, string> = {
   home: 'Inicio',
@@ -73,6 +75,8 @@ const SCREEN_TITLE: Record<MobileChromeView, string> = {
   professionals: 'Profesionales',
   hours: 'Disponibilidad',
   settings: 'Enlace público',
+  aura: 'Aura',
+  notes: 'Notas',
 }
 
 export function isMobileChromeView(view: string): view is MobileChromeView {
@@ -104,6 +108,16 @@ const PLATFORM_SHEET_LINKS: SheetLink[] = [
   { view: 'settings', label: 'Enlace público', icon: 'booking' },
   { view: 'analytics', label: 'Finanzas', icon: 'analytics' },
   { view: 'assistant', label: 'VOS IA', icon: 'assistant' },
+]
+
+const PERSONAL_SHEET_LINKS: SheetLink[] = [
+  { view: 'home', label: 'Inicio', icon: 'home' },
+  { view: 'aura', label: '01 Aura', icon: 'assistant' },
+  { view: 'notes', label: '02 Notas', icon: 'explorer' },
+  { view: 'tasks', label: '03 Pendientes', icon: 'tasks' },
+  { view: 'booking', label: '04 Agenda', icon: 'booking' },
+  { view: 'projects', label: '05 Proyectos', icon: 'projects' },
+  { view: 'analytics', label: '06 Dinero', icon: 'analytics' },
 ]
 
 const FULL_SHEET_LINKS: SheetLink[] = [
@@ -195,9 +209,9 @@ export function MobileAppChrome({
     ]
     const personalDock: DockTab[] = [
       { id: 'home', label: 'Inicio', view: 'home', icon: 'home' },
+      { id: 'aura', label: 'Aura', view: 'aura', icon: 'assistant' },
+      { id: 'notes', label: 'Notas', view: 'notes', icon: 'explorer' },
       { id: 'tasks', label: 'Pendientes', view: 'tasks', icon: 'tasks' },
-      { id: 'booking', label: 'Agenda', view: 'booking', icon: 'booking' },
-      { id: 'projects', label: 'Proyectos', view: 'projects', icon: 'projects' },
       { id: 'analytics', label: 'Dinero', view: 'analytics', icon: 'analytics' },
     ]
     const energyDock: DockTab[] = [
@@ -250,8 +264,11 @@ export function MobileAppChrome({
   const showDock = dockTabs.length > 0
 
   const sheetLinks: SheetLink[] = useMemo(() => {
+    const isPersonal = activeBusinessType(user) === 'personal'
     const base = PLATFORM_MODE
-      ? PLATFORM_SHEET_LINKS
+      ? isPersonal
+        ? PERSONAL_SHEET_LINKS
+        : PLATFORM_SHEET_LINKS
       : SALES_FLOOR_ONLY
         ? [
             { view: 'products' as const, label: 'Productos a la venta', icon: 'products' as const },
@@ -260,7 +277,11 @@ export function MobileAppChrome({
         : FULL_SHEET_LINKS
     return base
       .filter((link) => {
-        if (link.view === 'assistant' || link.view === 'home' || link.view === 'menu') {
+        if (
+          link.view === 'assistant' ||
+          link.view === 'home' ||
+          link.view === 'menu'
+        ) {
           return true
         }
         if (!user) return false

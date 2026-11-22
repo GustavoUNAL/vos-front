@@ -782,6 +782,22 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
   font-weight: 650;
   line-height: 1.25;
   color: var(--heading);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  text-align: center;
+  width: 100%;
+}
+
+.odoo-app-tile__step {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: color-mix(in srgb, var(--odoo-accent, #2b6fbf) 85%, var(--muted, #6a7a8c));
 }
 
 .odoo-app-tile__meta {
@@ -839,17 +855,37 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
   --odoo-accent: #1d4ed8;
 }
 
+.odoo-app-tile--aura,
+.app-launcher-tile--aura {
+  --odoo-accent: #2b6fbf;
+}
+
+.odoo-app-tile--notes,
+.app-launcher-tile--notes {
+  --odoo-accent: #0f766e;
+}
+
 /* ——— Pantalla de inicio (homemenu) ——— */
 .odoo-home {
   width: 100%;
   max-width: 980px;
   margin-inline: auto;
-  padding: 1.5rem 0 2rem;
+  padding: 1.5rem 1rem 2rem;
+  box-sizing: border-box;
+}
+
+.odoo-home:has(.odoo-home__workspace--centered) {
+  max-width: 56rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .odoo-home__hero {
   margin-bottom: 1.35rem;
   text-align: center;
+  max-width: 36rem;
+  margin-inline: auto;
 }
 
 .odoo-home__brand {
@@ -864,8 +900,42 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
 }
 
 .odoo-home__lead {
-  margin: 0.4rem 0 0;
+  margin: 0.4rem auto 0;
   font-size: 0.88rem;
+  max-width: 32rem;
+  line-height: 1.45;
+}
+
+.odoo-home__sequence-hint {
+  margin: -0.15rem 0 1.1rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  text-align: center;
+  max-width: 36rem;
+  margin-inline: auto;
+  line-height: 1.45;
+}
+
+.odoo-home__workspace--centered {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.odoo-home__modules--sequence {
+  width: 100%;
+}
+
+.odoo-home__modules--sequence .odoo-home__section {
+  text-align: center;
+}
+
+.odoo-home__modules--sequence .odoo-home__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.85rem;
+  justify-content: center;
+  max-width: 42rem;
+  margin-inline: auto;
 }
 
 .ops-pulse {
@@ -1044,6 +1114,13 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
   .odoo-app-menu__grid {
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
     gap: 1.35rem 1.15rem;
+  }
+
+  .odoo-home__modules--sequence .odoo-home__grid {
+    grid-template-columns: repeat(3, minmax(0, 10.5rem));
+    justify-content: center;
+    gap: 1.25rem 1.1rem;
+    max-width: none;
   }
 
   .odoo-app-tile--home,
@@ -1227,11 +1304,23 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
     max-width: 1240px;
   }
 
-  .odoo-home__workspace {
+  .odoo-home:has(.odoo-home__workspace--centered) {
+    max-width: 56rem;
+  }
+
+  .odoo-home__workspace:not(.odoo-home__workspace--centered) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 23rem;
     gap: 1.75rem;
     align-items: start;
+  }
+
+  .odoo-home__workspace--centered {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: none;
   }
 
   .company-journal {
@@ -1244,10 +1333,21 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
     gap: 1.6rem 1.2rem;
   }
 
+  .odoo-home__modules--sequence .odoo-home__grid {
+    grid-template-columns: repeat(3, minmax(0, 11.5rem));
+    justify-content: center;
+    gap: 1.5rem 1.35rem;
+    max-width: none;
+  }
+
   .odoo-app-tile--home {
     min-height: 12.25rem;
     padding: 1.2rem 0.75rem 1rem;
     gap: 0.75rem;
+  }
+
+  .odoo-home__modules--sequence .odoo-app-tile--home {
+    min-height: 11.5rem;
   }
 
   .odoo-app-tile--home .odoo-app-tile__icon {

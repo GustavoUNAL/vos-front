@@ -18,7 +18,13 @@ const bogota = new Intl.DateTimeFormat('es-CO', {
   minute: '2-digit',
 })
 
-export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
+export function CompanyJournal({
+  baseUrl,
+  variant = 'home',
+}: {
+  baseUrl: string
+  variant?: 'home' | 'module'
+}) {
   const [entries, setEntries] = useState<JournalEntry[]>([])
   const [draftId, setDraftId] = useState<string | null>(null)
   const [body, setBody] = useState('')
@@ -28,6 +34,7 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
   const savedRef = useRef('')
   const queueRef = useRef(Promise.resolve())
   const epochRef = useRef(0)
+  const isModule = variant === 'module'
 
   useEffect(() => {
     let cancelled = false
@@ -71,7 +78,7 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
           draftRef.current = saved.id
           savedRef.current = saved.body
           setDraftId(saved.id)
-          setStatus('Guardado en esta empresa')
+          setStatus(isModule ? 'Guardado' : 'Guardado en esta empresa')
         } catch (err) {
           if (generation !== epochRef.current) return
           setStatus('Sin guardar')
@@ -80,7 +87,7 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
       }).catch(() => undefined)
     }, 900)
     return () => window.clearTimeout(handle)
-  }, [body, baseUrl])
+  }, [body, baseUrl, isModule])
 
   function remember(id: string | null, text: string) {
     epochRef.current += 1
@@ -116,22 +123,25 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
   const history = entries.filter((entry) => entry.id !== draftId)
 
   return (
-    <section className="company-journal" aria-label="Diario de la empresa">
+    <section
+      className={`company-journal${isModule ? ' company-journal--module' : ''}`}
+      aria-label="Notas"
+    >
       <header className="company-journal__head">
         <div>
-          <p className="company-journal__kicker">Diario</p>
-          <h2>Notas de esta empresa</h2>
+          {!isModule ? <p className="company-journal__kicker">Diario</p> : null}
+          <h2>{isModule ? '1 · Escribir' : 'Notas'}</h2>
         </div>
         <button type="button" className="company-journal__new" onClick={startNew}>
-          Nueva nota
+          Nueva
         </button>
       </header>
       <textarea
         className="company-journal__input"
         value={body}
-        placeholder="Escriba lo que quiera recordar. Se guarda solo."
+        placeholder="Escribí lo que quieras recordar. Se guarda solo."
         maxLength={8000}
-        rows={7}
+        rows={isModule ? 10 : 7}
         onChange={(event) => {
           setBody(event.target.value)
           setStatus('Escribiendo…')
@@ -140,6 +150,7 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
       <p className={`company-journal__status${error ? ' is-error' : ''}`} role="status">
         {error ?? status}
       </p>
+      {isModule ? <h3 className="company-journal__history-title">2 · Anteriores</h3> : null}
       {history.length ? (
         <ol className="company-journal__list">
           {history.map((entry) => (
@@ -160,7 +171,7 @@ export function CompanyJournal({ baseUrl }: { baseUrl: string }) {
           ))}
         </ol>
       ) : (
-        <p className="company-journal__empty">Las notas anteriores aparecen aquí.</p>
+        <p className="company-journal__empty">Todavía no hay notas anteriores.</p>
       )}
     </section>
   )

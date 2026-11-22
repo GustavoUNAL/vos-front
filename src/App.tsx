@@ -18,6 +18,7 @@ import {
   restorePreferredCompany,
   setAccessToken,
   setCompanyId,
+  isPersonalLifeCompany,
   type AuthUser,
   type CompanyUsage,
 } from './api'
@@ -70,6 +71,9 @@ import {
 import { DesktopAppHeader } from './components/DesktopAppHeader'
 import { OdooHomeScreen } from './components/OdooHomeScreen'
 import { VosAssistantWidget } from './components/VosAssistantWidget'
+import { AuraChatWidget } from './components/AuraChatWidget'
+import { AuraModuleView } from './components/AuraModuleView'
+import { NotesModuleView } from './components/NotesModuleView'
 import { SessionWelcome } from './components/SessionWelcome'
 import {
   setPendingPurchasesDate,
@@ -229,6 +233,8 @@ export default function App() {
     setAssistantOpen(false)
   }, [view])
 
+  const personalLife = isPersonalLifeCompany(user)
+
   const handleMobileNavigate = (v: MobileChromeView) => {
     setAssistantOpen(false)
     setView(v)
@@ -253,10 +259,16 @@ export default function App() {
   }, [baseUrl])
 
   useEffect(() => {
-    if (!user) return
-    document.documentElement.dataset.theme = theme
-    setThemeColor(themeColorForScheme(theme))
-    persistTheme(theme)
+    // Login / Main personal: siempre claro y limpio
+    const forceLight = !user || isPersonalLifeCompany(user)
+    const next = forceLight ? 'light' : theme
+    if (next !== theme) {
+      setTheme(next)
+      return
+    }
+    document.documentElement.dataset.theme = next
+    setThemeColor(themeColorForScheme(next))
+    if (user) persistTheme(next)
   }, [theme, user])
 
   useEffect(() => {
@@ -685,7 +697,11 @@ export default function App() {
           view={view}
           user={user}
           theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={
+            personalLife
+              ? () => setTheme('light')
+              : () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+          }
           onNavigate={(v) => {
             setView(v as View)
             if (v === 'recipes') {
@@ -701,7 +717,9 @@ export default function App() {
           }}
           onSwitchCompany={handleSwitchCompany}
           baseUrl={baseUrl}
-          onOpenAssistant={PLATFORM_MODE ? () => setAssistantOpen(true) : undefined}
+          onOpenAssistant={
+            PLATFORM_MODE ? () => setAssistantOpen(true) : undefined
+          }
           assistantOpen={assistantOpen}
           canViewFinance={canViewFinance(user)}
           canViewTasks={canViewTasks(user)}
@@ -729,8 +747,10 @@ export default function App() {
               onNavigate={handleMobileNavigate}
               onHome={() => setView(PLATFORM_MODE ? 'home' : 'menu')}
               theme={theme}
-              onToggleTheme={() =>
-                setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+              onToggleTheme={
+                personalLife
+                  ? () => setTheme('light')
+                  : () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
               }
               user={user}
               onLogout={() => {
@@ -828,6 +848,12 @@ export default function App() {
           {PLATFORM_MODE && view === 'staff' && (
             <StaffManager baseUrl={baseUrl} user={user} />
           )}
+          {PLATFORM_MODE && view === 'aura' && personalLife && (
+            <AuraModuleView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'notes' && personalLife && (
+            <NotesModuleView baseUrl={baseUrl} />
+          )}
           {PLATFORM_MODE && view === 'tasks' && canViewTasks(user) && (
             <TasksView baseUrl={baseUrl} user={user} />
           )}
@@ -867,7 +893,15 @@ export default function App() {
         </main>
 
       </div>
-      {PLATFORM_MODE ? (
+      {PLATFORM_MODE && personalLife && view !== 'aura' ? (
+        <AuraChatWidget
+          baseUrl={baseUrl}
+          open={assistantOpen}
+          onOpenChange={setAssistantOpen}
+          hideFab={isMobileNav}
+        />
+      ) : null}
+      {PLATFORM_MODE && !personalLife ? (
         <VosAssistantWidget
           baseUrl={baseUrl}
           open={assistantOpen}

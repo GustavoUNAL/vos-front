@@ -34,6 +34,8 @@ export type AppView =
   | 'hours'
   | 'settings'
   | 'booking'
+  | 'aura'
+  | 'notes'
 
 const VIEW_KEYS = new Set<string>([
   'home',
@@ -69,6 +71,8 @@ const VIEW_KEYS = new Set<string>([
   'hours',
   'settings',
   'booking',
+  'aura',
+  'notes',
 ])
 
 export function slugifyLabel(raw: string): string {

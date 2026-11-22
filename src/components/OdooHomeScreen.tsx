@@ -1,4 +1,5 @@
 import { PLATFORM_MODE } from '../appScope'
+import { isPersonalLifeCompany } from '../api'
 import { BRAND_NAME } from '../lib/brand'
 import { displayCompanyName } from '../lib/displayLabels'
 import { isBookingLedCompany } from '../lib/permissions'
@@ -29,6 +30,7 @@ export function OdooHomeScreen({
 }) {
   const sessionUser = useSessionUser()
   const who = user ?? sessionUser
+  const personal = isPersonalLifeCompany(who)
   const apps = buildLauncherApps({ user: who, canViewFinance, canViewTasks })
   const hello = greetUser(who?.name)
   const company = displayCompanyName(companyName ?? who?.companyName)
@@ -45,26 +47,41 @@ export function OdooHomeScreen({
             who?.name,
             isBookingLedCompany(who)
               ? '{name}, las reservas llegan por el enlace público. Atienda, marque el servicio como terminado y revíselo en el cierre del día.'
-              : PLATFORM_MODE
-                ? '{name}, seleccione un módulo para comenzar el día.'
-                : '{name}, este es su espacio de trabajo.',
+              : personal
+                ? '{name}, tu día en orden: Aura, notas, pendientes y lo demás.'
+                : PLATFORM_MODE
+                  ? '{name}, seleccione un módulo para comenzar el día.'
+                  : '{name}, este es su espacio de trabajo.',
             isBookingLedCompany(who)
               ? 'Las reservas llegan por el enlace público. Atienda, marque el servicio como terminado y revíselo en el cierre del día.'
-              : PLATFORM_MODE
-                ? 'Seleccione un módulo para comenzar.'
-                : 'Su espacio de trabajo.',
+              : personal
+                ? 'Tu día en orden: Aura, notas, pendientes y lo demás.'
+                : PLATFORM_MODE
+                  ? 'Seleccione un módulo para comenzar.'
+                  : 'Su espacio de trabajo.',
           )}
         </p>
       </header>
-      {baseUrl ? (
+      {baseUrl && !personal ? (
         <OperationsPulse baseUrl={baseUrl} onOpenApp={onOpenApp} companyName={company} />
       ) : null}
-      <div className="odoo-home__workspace">
-        <section className="odoo-home__modules" aria-label="Módulos de la empresa">
-          <h2 className="odoo-home__section">Módulos</h2>
+      <div className={`odoo-home__workspace${personal ? ' odoo-home__workspace--centered' : ''}`}>
+        <section
+          className={`odoo-home__modules${personal ? ' odoo-home__modules--sequence' : ''}`}
+          aria-label={personal ? 'Secuencia del día' : 'Módulos'}
+        >
+          <h2 className="odoo-home__section">
+            {personal ? 'Secuencia del día' : 'Módulos'}
+          </h2>
+          {personal ? (
+            <p className="odoo-home__sequence-hint muted">
+              01 Aura → 02 Notas → 03 Pendientes → 04 Agenda → 05 Proyectos → 06 Dinero
+            </p>
+          ) : null}
           <ul className="odoo-home__grid">
         {apps.map((app, index) => {
           const art = landingIcon(app.view)
+          const step = personal ? String(index + 1).padStart(2, '0') : null
           return (
           <li
             key={app.view}
@@ -79,14 +96,19 @@ export function OdooHomeScreen({
               <span className={`odoo-app-tile__icon${art ? ' odoo-app-tile__icon--art' : ''}`} aria-hidden>
                 {art ? <img src={art} alt="" /> : <AppLauncherIcon view={app.view} />}
               </span>
-              <span className="odoo-app-tile__label">{app.label}</span>
+              <span className="odoo-app-tile__label">
+                {step ? (
+                  <span className="odoo-app-tile__step">{step}</span>
+                ) : null}
+                {app.label}
+              </span>
             </button>
           </li>
           )
         })}
           </ul>
         </section>
-        {baseUrl ? <CompanyJournal baseUrl={baseUrl} /> : null}
+        {baseUrl && !personal ? <CompanyJournal baseUrl={baseUrl} /> : null}
       </div>
     </div>
   )
