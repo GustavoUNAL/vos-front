@@ -1,6 +1,11 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react-swc'
 import { defineConfig } from 'vite'
+
+const root = path.dirname(fileURLToPath(import.meta.url))
+const narinoSrc = path.resolve(root, 'src/shop/narino/store')
 
 /** Hosts válidos detrás de Nginx (prod) o en LAN (dev). */
 const allowedHosts = [
@@ -16,6 +21,15 @@ const allowedHosts = [
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@narino': narinoSrc,
+      react: path.resolve(root, 'node_modules/react'),
+      'react-dom': path.resolve(root, 'node_modules/react-dom'),
+      'react-router-dom': path.resolve(root, 'node_modules/react-router-dom'),
+    },
+    dedupe: ['react', 'react-dom', 'react-router-dom'],
+  },
   server: {
     /** Permite abrir el dev server por IP de red (ej. http://192.168.x.x:5173). */
     host: true,

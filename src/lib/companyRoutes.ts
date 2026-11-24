@@ -1,4 +1,5 @@
 import type { AuthUser } from '../api'
+import { NARINO_SHOP_SLUG } from '../shop/narinoSlug'
 
 export type AppView =
   | 'home'
@@ -127,8 +128,11 @@ export function buildCompanyViewHash(
 }
 
 export function shopUrlForCompany(slug: string): string {
-  const base =
-    (import.meta.env.VITE_APP_URL as string | undefined)?.trim() ||
-    `${window.location.origin}${window.location.pathname}`
+  const configured = (import.meta.env.VITE_APP_URL as string | undefined)?.trim()
+  const origin = (configured || window.location.origin).replace(/\/$/, '')
+  if (slug === NARINO_SHOP_SLUG) {
+    return `${origin}/tienda/${encodeURIComponent(slug)}`
+  }
+  const base = configured || `${window.location.origin}${window.location.pathname}`
   return `${base.replace(/\/$/, '')}#/tienda/${encodeURIComponent(slug)}`
 }

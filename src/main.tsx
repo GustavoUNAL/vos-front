@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { NavigationProvider } from './NavigationContext'
 import './index.css'
@@ -11,11 +11,16 @@ import './styles/landing-mobile.css'
 import App from './App.tsx'
 import { PublicShopApp } from './shop/PublicShopApp'
 import { isPublicShopRoute } from './shop/shopApi'
+import { isNarinoPublicRoute } from './shop/narinoSlug'
 import { PublicBookingApp } from './booking/PublicBookingApp'
 import { isPublicBookingRoute } from './booking/bookingApi'
 import { Capacitor } from '@capacitor/core'
 import { startNativeShell } from './lib/nativeShell'
 import { consumeNativeHandoff } from './lib/nativeHandoff'
+
+const NarinoStore = lazy(() =>
+  import('./shop/narino/NarinoStore').then((mod) => ({ default: mod.NarinoStore })),
+)
 
 /**
  * Google Identity Services trata 127.0.0.1 y localhost como orígenes distintos.
@@ -35,6 +40,13 @@ if (
 consumeNativeHandoff()
 
 function RootApp() {
+  if (isNarinoPublicRoute()) {
+    return (
+      <Suspense fallback={null}>
+        <NarinoStore />
+      </Suspense>
+    )
+  }
   if (isPublicShopRoute()) {
     return <PublicShopApp />
   }
