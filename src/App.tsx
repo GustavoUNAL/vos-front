@@ -44,6 +44,7 @@ import { SalesManager } from './components/SalesManager'
 import { InventoryManager } from './components/InventoryManager'
 import { CostsView } from './components/CostsView'
 import { GastosView } from './components/GastosView'
+import { OperatorBillsView } from './components/OperatorBillsView'
 import { PurchaseLotsView } from './components/PurchaseLotsView'
 import { CashCloseManager } from './components/CashCloseManager'
 import { RecipesView } from './components/RecipesView'
@@ -862,6 +863,9 @@ export default function App() {
           )}
           {PLATFORM_MODE && view === 'analytics' && canViewFinance(user) && (
             <FinanceAnalyticsView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && (
+            <OperatorBillsView baseUrl={baseUrl} />
           )}
           {hasBookingModule(user) && isBookingView(view) && view !== 'home' ? (
             <BookingApp

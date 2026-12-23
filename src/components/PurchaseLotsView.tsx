@@ -3717,6 +3717,7 @@ export function PurchaseLotsView({
                   <th>Lote</th>
                   <th className="purchases-col-mobile-hide">Fecha de compra</th>
                   <th className="purchases-col-mobile-hide">Proveedor</th>
+                  <th className="purchases-col-mobile-hide">Pago</th>
                   <th
                     className="num purchases-col-mobile-hide"
                     title="Cantidad de productos distintos en el lote"
@@ -3791,6 +3792,9 @@ export function PurchaseLotsView({
                     </td>
                     <td className="muted purchases-col-mobile-hide">
                       {displayPurchaseLotSupplier(row) || '—'}
+                    </td>
+                    <td className="purchases-col-mobile-hide">
+                      {row.paymentStatus === 'PENDING' ? 'Pendiente' : 'Pagado'}
                     </td>
                     <td className="num purchases-col-mobile-hide">
                       {row.inventoryMetrics?.productsCount ?? row.itemCount}

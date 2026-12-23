@@ -1593,12 +1593,16 @@ export type PurchaseLotRow = {
   displayName?: string | null
   purchaseDate: string
   supplier?: string | null
+  supplierId?: string | null
   /**
    * Proveedor del lote (`purchase_lots.supplier`) o, si vacío, el primer
    * proveedor no nulo de inventario con el mismo código de lote (GET list/detail).
    */
   supplierResolved?: string | null
   notes?: string | null
+  paymentMethod?: string | null
+  paymentStatus?: 'PENDING' | 'PAID' | null
+  paidAt?: string | null
   itemCount: number
   /** Indica si hay foto de comprobante guardada (listado). */
   hasReceiptImage?: boolean
@@ -1712,6 +1716,8 @@ export type PatchPurchaseLotPayload = {
   /** ISO UTC; usar `null` explícito para borrar la marca (no omitir el campo). */
   traceModifiedAt?: string | null
   receiptImageDataUrl?: string | null
+  paymentMethod?: string | null
+  paymentStatus?: 'PENDING' | 'PAID'
 }
 
 export type PurchaseCalendarDay = {
@@ -1735,6 +1741,7 @@ export type CreatePurchaseLotLinePayload = {
   lineTotalCOP?: number
   categoryId?: string | null
   lineComment?: string | null
+  inventoryItemId?: string | null
 }
 
 export type CreatePurchaseLotPayload = {
@@ -1744,6 +1751,16 @@ export type CreatePurchaseLotPayload = {
   lines?: CreatePurchaseLotLinePayload[]
   totalValue?: number
   receiptImageDataUrl?: string
+  paymentMethod?: string
+  paymentStatus?: 'PENDING' | 'PAID'
+}
+
+export async function fetchPurchaseSuppliers(
+  base: string,
+): Promise<{ suppliers: string[] }> {
+  const res = await apiFetch(`${base}/purchase-lots/meta/suppliers`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<{ suppliers: string[] }>
 }
 
 export async function fetchPurchaseLotsCalendar(
@@ -1918,6 +1935,43 @@ export async function patchPurchaseLotPurchaseLine(
     },
   )
   if (!res.ok) throw new Error(await parseJsonError(res))
+}
+
+export type InventoryDuplicateGroup = {
+  name: string
+  unit: string
+  count: number
+  totalQuantity: number
+}
+
+export async function fetchInventoryDuplicates(
+  base: string,
+): Promise<{
+  groupCount: number
+  extraItems: number
+  duplicates: InventoryDuplicateGroup[]
+}> {
+  const res = await apiFetch(`${base}/inventory/duplicates`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<{
+    groupCount: number
+    extraItems: number
+    duplicates: InventoryDuplicateGroup[]
+  }>
+}
+
+export async function mergeInventoryDuplicates(
+  base: string,
+): Promise<{ ok: boolean; mergedGroups: number; archivedItems: number }> {
+  const res = await apiFetch(`${base}/inventory/duplicates/merge`, {
+    method: 'POST',
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<{
+    ok: boolean
+    mergedGroups: number
+    archivedItems: number
+  }>
 }
 
 export async function fetchInventoryItems(
@@ -3953,4 +4007,92 @@ export async function upsertMonthUtilities(
   })
   if (!res.ok) throw new Error(await parseJsonError(res))
   return res.json() as Promise<MonthUtilitiesSnapshot>
+}
+
+export type BillKind =
+  | 'AGUA'
+  | 'ENERGIA'
+  | 'INTERNET'
+  | 'ARRIENDO'
+  | 'GAS'
+  | 'ASEO'
+  | 'OTHER'
+
+export type BillRow = {
+  id: string
+  kind: BillKind
+  vendor: string | null
+  supplierId: string | null
+  amountCOP: number
+  expenseMonth: string
+  dueDate: string | null
+  paidAt: string | null
+  paymentMethod: string | null
+  paymentStatus: 'PENDING' | 'PAID'
+  notes: string | null
+  hasReceiptImage: boolean
+  receiptImageDataUrl: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type BillsListResponse = {
+  data: BillRow[]
+  totals: { count: number; pendingCOP: number; paidCOP: number }
+}
+
+export async function fetchBills(
+  base: string,
+  opts?: { expenseMonth?: string; status?: 'PENDING' | 'PAID' },
+): Promise<BillsListResponse> {
+  const q = new URLSearchParams()
+  if (opts?.expenseMonth) q.set('expenseMonth', opts.expenseMonth)
+  if (opts?.status) q.set('status', opts.status)
+  const qs = q.toString()
+  const res = await apiFetch(`${base}/bills${qs ? `?${qs}` : ''}`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<BillsListResponse>
+}
+
+export async function createBill(
+  base: string,
+  body: {
+    kind: BillKind
+    amountCOP: number
+    expenseMonth: string
+    vendor?: string
+    dueDate?: string
+    paidAt?: string
+    paymentMethod?: string
+    paymentStatus?: 'PENDING' | 'PAID'
+    notes?: string
+    receiptImageDataUrl?: string
+  },
+): Promise<BillRow> {
+  const res = await apiFetch(`${base}/bills`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<BillRow>
+}
+
+export async function payBill(
+  base: string,
+  id: string,
+  paymentMethod?: string,
+): Promise<BillRow> {
+  const res = await apiFetch(`${base}/bills/${id}/pay`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paymentMethod }),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<BillRow>
+}
+
+export async function deleteBill(base: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base}/bills/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
 }

@@ -1,7 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createPurchaseLot,
+  fetchInventoryItems,
+  fetchPurchaseSuppliers,
   type CreatePurchaseLotPayload,
+  type InventoryRow,
 } from '../api'
 import { invalidateCalendarNamespace } from '../lib/calendarCache'
 import { formatPurchaseCOP } from '../lib/purchaseLotUi'
@@ -10,6 +13,7 @@ import { PurchaseReceiptCapture } from './PurchaseReceiptCapture'
 type LineDraft = {
   key: string
   lineName: string
+  inventoryItemId: string
   quantity: string
   unit: string
   unitCost: string
@@ -25,6 +29,7 @@ function emptyLine(): LineDraft {
   return {
     key: newLineKey(),
     lineName: '',
+    inventoryItemId: '',
     quantity: '1',
     unit: 'und',
     unitCost: '',
@@ -55,6 +60,8 @@ function lineImporte(row: LineDraft): number {
   return Math.round(q * c)
 }
 
+const PAY_METHODS = ['Efectivo', 'Nequi', 'Transferencia', 'Tarjeta']
+
 type Props = {
   baseUrl: string
   initialDate?: string
@@ -72,13 +79,40 @@ export function CreateDailyPurchaseModal({
     initialDate?.trim() || todayInputValue(),
   )
   const [supplier, setSupplier] = useState('')
+  const [suppliers, setSuppliers] = useState<string[]>([])
+  const [inventory, setInventory] = useState<InventoryRow[]>([])
   const [notes, setNotes] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('Efectivo')
+  const [paidNow, setPaidNow] = useState(true)
   const [receiptImageDataUrl, setReceiptImageDataUrl] = useState<string | null>(null)
   const [lines, setLines] = useState<LineDraft[]>(() => [emptyLine()])
   const [totalValue, setTotalValue] = useState('')
   const [totalManual, setTotalManual] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all([
+      fetchPurchaseSuppliers(baseUrl).catch(() => ({ suppliers: [] as string[] })),
+      (async () => {
+        const all: InventoryRow[] = []
+        for (let page = 1; page <= 8; page++) {
+          const res = await fetchInventoryItems(baseUrl, { page, limit: 100 })
+          all.push(...(res.data ?? []))
+          if (!res.meta?.hasNextPage) break
+        }
+        return all
+      })().catch(() => [] as InventoryRow[]),
+    ]).then(([sup, inv]) => {
+      if (cancelled) return
+      setSuppliers(sup.suppliers ?? [])
+      setInventory(inv)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [baseUrl])
 
   const linesSubtotal = useMemo(
     () => lines.reduce((acc, row) => acc + lineImporte(row), 0),
@@ -100,6 +134,25 @@ export function CreateDailyPurchaseModal({
       )
     },
     [],
+  )
+
+  const applyInventoryMatch = useCallback(
+    (key: string, name: string) => {
+      const match = inventory.find(
+        (item) => item.name.trim().toLowerCase() === name.trim().toLowerCase(),
+      )
+      if (!match) {
+        updateLine(key, { lineName: name, inventoryItemId: '' })
+        return
+      }
+      updateLine(key, {
+        lineName: match.name,
+        inventoryItemId: match.id,
+        unit: match.unit || 'und',
+        unitCost: match.unitCost != null ? String(match.unitCost) : '',
+      })
+    },
+    [inventory, updateLine],
   )
 
   const submit = useCallback(async () => {
@@ -128,6 +181,7 @@ export function CreateDailyPurchaseModal({
         unit,
         purchaseUnitCostCOP,
       }
+      if (row.inventoryItemId) payload.inventoryItemId = row.inventoryItemId
       if (row.lineTotalManual || importe !== Math.round(quantityPurchased * purchaseUnitCostCOP)) {
         payload.lineTotalCOP = importe
       }
@@ -153,6 +207,8 @@ export function CreateDailyPurchaseModal({
         lines: validLines,
         totalValue: displayTotal,
         receiptImageDataUrl: receiptImageDataUrl?.trim() || undefined,
+        paymentMethod,
+        paymentStatus: paidNow ? 'PAID' : 'PENDING',
       })
       invalidateCalendarNamespace('purchases')
       onCreated(lot.id)
@@ -169,6 +225,8 @@ export function CreateDailyPurchaseModal({
     notes,
     onClose,
     onCreated,
+    paidNow,
+    paymentMethod,
     purchaseDate,
     receiptImageDataUrl,
     supplier,
@@ -192,7 +250,7 @@ export function CreateDailyPurchaseModal({
           <div className="modal-head-title product-submodal-head__copy">
             <h2 id="daily-purchase-title">Registrar compra del día</h2>
             <p className="product-submodal-head__product muted small">
-              Comprobante con proveedor, fecha, líneas y valor pagado.
+              Elegí el insumo existente para sumar stock, o escribí uno nuevo.
             </p>
           </div>
           <button
@@ -221,10 +279,43 @@ export function CreateDailyPurchaseModal({
                 <span className="inventory-filter__label">Proveedor</span>
                 <input
                   className="inventory-filter__input"
+                  list="daily-purchase-suppliers"
                   value={supplier}
                   onChange={(e) => setSupplier(e.target.value)}
-                  placeholder="Opcional"
+                  placeholder="Elegí o escribí el proveedor"
                 />
+                <datalist id="daily-purchase-suppliers">
+                  {suppliers.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+            <div className="product-editor-grid-2">
+              <label className="inventory-filter">
+                <span className="inventory-filter__label">Medio de pago</span>
+                <select
+                  className="inventory-filter__input"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                >
+                  {PAY_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="inventory-filter daily-purchase-paid">
+                <span className="inventory-filter__label">Pago</span>
+                <span className="daily-purchase-paid__row">
+                  <input
+                    type="checkbox"
+                    checked={paidNow}
+                    onChange={(e) => setPaidNow(e.target.checked)}
+                  />
+                  Ya se pagó esta compra
+                </span>
               </label>
             </div>
             <label className="inventory-filter">
@@ -262,13 +353,19 @@ export function CreateDailyPurchaseModal({
                 <span>Importe</span>
                 <span />
               </div>
+              <datalist id="daily-purchase-inventory">
+                {inventory.map((item) => (
+                  <option key={item.id} value={item.name} />
+                ))}
+              </datalist>
               {lines.map((row) => (
                 <div key={row.key} className="daily-purchase-line">
                   <input
                     className="input-cell"
+                    list="daily-purchase-inventory"
                     value={row.lineName}
-                    onChange={(e) => updateLine(row.key, { lineName: e.target.value })}
-                    placeholder="Producto / concepto"
+                    onChange={(e) => applyInventoryMatch(row.key, e.target.value)}
+                    placeholder="Buscá el insumo"
                     aria-label="Nombre de línea"
                   />
                   <input
@@ -372,8 +469,7 @@ export function CreateDailyPurchaseModal({
                 />
               </label>
               <p className="muted small daily-purchase-total-block__hint">
-                Podés ajustar el total si el comprobante no coincide exactamente con la suma de
-                líneas.
+                Si el producto ya existe, la compra suma unidades al mismo insumo.
               </p>
             </div>
 

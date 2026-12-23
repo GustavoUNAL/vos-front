@@ -178,7 +178,10 @@ export function buildDesktopNavGroups(options: {
       groups.push({
         id: 'finance',
         label: 'Finanzas',
-        items: [{ view: 'analytics', label: 'Finanzas' }],
+        items: [
+          { view: 'analytics', label: 'Finanzas' },
+          { view: 'gastos', label: 'Recibos' },
+        ],
       })
     }
     if (!user) return groups

@@ -112,6 +112,15 @@ export function canAccessView(
   if (view === 'gastos' && hasCompanyModule(user, 'dental')) {
     return hasCompanyModule(user, 'dental')
   }
+  if (view === 'gastos') {
+    return (
+      hasPermission(user, 'finance.view') ||
+      user.role === 'owner' ||
+      user.role === 'manager' ||
+      user.role === 'admin' ||
+      Boolean(user.isPlatformAdmin)
+    )
+  }
   if (view === 'inventory' && hasCompanyModule(user, 'dental')) {
     return hasCompanyModule(user, 'inventory')
   }

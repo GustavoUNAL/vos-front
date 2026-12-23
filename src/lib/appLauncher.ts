@@ -63,6 +63,7 @@ export function buildLauncherApps(options?: {
       { view: 'shop', label: 'Tienda', group: 'sales' },
       { view: 'cash-close', label: 'Cierre del día', group: 'sales' },
       { view: 'purchases', label: 'Compras', group: 'purchases' },
+      { view: 'gastos', label: 'Recibos', group: 'finance' },
       { view: 'staff', label: 'Personal', group: 'staff' },
     ]
     if (options?.canViewTasks ?? canViewTasks(user)) {

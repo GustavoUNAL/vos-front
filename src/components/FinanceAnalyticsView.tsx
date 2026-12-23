@@ -501,7 +501,10 @@ export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
       <section className="finance-analytics__panel finance-analytics__utilities" aria-label="Registrar servicios">
         <div className="finance-analytics__panel-head">
           <h2>Servicios del mes</h2>
-          <p className="muted small">Agua, energía e internet entran al cálculo de utilidad.</p>
+          <p className="muted small">
+            Agua, energía e internet entran al cálculo de utilidad. Para arriendo,
+            gas, aseo y el pago de cada recibo usá Recibos.
+          </p>
         </div>
         <div className="finance-analytics__util-form">
           <label className="field-stack">

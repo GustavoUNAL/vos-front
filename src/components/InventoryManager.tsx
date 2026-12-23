@@ -6,6 +6,8 @@ import {
   datetimeLocalValueToIsoUtcOrNull,
   fetchInventoryItem,
   fetchInventoryItems,
+  fetchInventoryDuplicates,
+  mergeInventoryDuplicates,
   displayPurchaseLotSupplier,
   fetchPurchaseLotsCodeIndex,
   formatPurchaseLotDate,
@@ -241,6 +243,10 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
     null,
   )
   const [lotIndexError, setLotIndexError] = useState<string | null>(null)
+  const [dupCount, setDupCount] = useState(0)
+  const [dupBusy, setDupBusy] = useState(false)
+  const [dupMsg, setDupMsg] = useState<string | null>(null)
+  const [listNonce, setListNonce] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -266,6 +272,16 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       window.clearTimeout(timer)
     }
   }, [baseUrl])
+
+  const refreshDuplicates = useCallback(() => {
+    fetchInventoryDuplicates(baseUrl)
+      .then((res) => setDupCount(res.extraItems))
+      .catch(() => setDupCount(0))
+  }, [baseUrl])
+
+  useEffect(() => {
+    refreshDuplicates()
+  }, [refreshDuplicates])
 
   const refreshLotIndex = useCallback(() => {
     fetchPurchaseLotsCodeIndex(baseUrl)
@@ -359,7 +375,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
     return () => {
       controller.abort()
     }
-  }, [baseUrl, page, inventoryListQuery])
+  }, [baseUrl, page, inventoryListQuery, listNonce])
 
   const openCreate = useCallback(() => {
     setCreating(true)
@@ -859,6 +875,46 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
             cada ítem, la vista sigue funcionando; si no, recarga la página.
           </p>
         )}
+        {dupCount > 0 ? (
+          <p className="banner-warn inventory-dup-banner" role="status">
+            Hay {dupCount} insumo{dupCount === 1 ? '' : 's'} repetido
+            {dupCount === 1 ? '' : 's'} por compras anteriores.{' '}
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              disabled={dupBusy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Se van a unir los insumos con el mismo nombre y unidad. El stock se suma en uno solo.',
+                  )
+                ) {
+                  return
+                }
+                setDupBusy(true)
+                setDupMsg(null)
+                void mergeInventoryDuplicates(baseUrl)
+                  .then((res) => {
+                    setDupMsg(
+                      `Se unieron ${res.mergedGroups} grupos y se archivaron ${res.archivedItems} repetidos.`,
+                    )
+                    setDupCount(0)
+                    setListNonce((n) => n + 1)
+                    refreshDuplicates()
+                  })
+                  .catch((e: Error) => setDupMsg(e.message))
+                  .finally(() => setDupBusy(false))
+              }}
+            >
+              {dupBusy ? 'Uniendo…' : 'Unir repetidos'}
+            </button>
+          </p>
+        ) : null}
+        {dupMsg ? (
+          <p className="muted small" role="status">
+            {dupMsg}
+          </p>
+        ) : null}
         {listError && (
           <p className="error" role="alert">
             {listError}
