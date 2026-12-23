@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchMe, setAccessToken, type AuthUser } from '../api'
+import { setAccessToken, type AuthUser } from '../api'
 import { BRAND_NAME } from '../lib/brand'
 import { getLoginUrl, navigateToGoogleSignup, storeGoogleSignupToken } from '../lib/authRoutes'
 import { AuthNotice, AuthShell } from './AuthShell'
@@ -10,7 +10,7 @@ type Props = {
   onCreated: (user: AuthUser) => void
 }
 
-export function RegisterView({ baseUrl, onCreated }: Props) {
+export function RegisterView({ onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -18,12 +18,11 @@ export function RegisterView({ baseUrl, onCreated }: Props) {
     document.title = `Crear cuenta · ${BRAND_NAME}`
   }, [])
 
-  async function handleGoogleSuccess(token: string) {
+  async function handleGoogleSuccess(token: string, user: AuthUser) {
     setError(null)
     setSubmitting(true)
     try {
       setAccessToken(token)
-      const user = await fetchMe(baseUrl)
       onCreated(user)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { fetchMe, login, setAccessToken, type AuthUser } from '../api'
+import { login, setAccessToken, type AuthUser } from '../api'
 import { getRegisterUrl, navigateToGoogleSignup, storeGoogleSignupToken } from '../lib/authRoutes'
 import { BRAND_LOGIN_TITLE } from '../lib/brand'
 import { readRememberedFirstName } from '../lib/userIdentity'
@@ -52,12 +52,11 @@ export function LoginView({ baseUrl, onLogin, initialMessage }: Props) {
     }
   }
 
-  async function handleGoogleSuccess(token: string) {
+  async function handleGoogleSuccess(token: string, user: AuthUser) {
     setError(null)
     setSubmitting(true)
     try {
       setAccessToken(token)
-      const user = await fetchMe(baseUrl)
       onLogin(user)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { fetchMe, login, setAccessToken, type AuthUser } from '../api'
+import { login, setAccessToken, type AuthUser } from '../api'
 import { getAccessRequestUrl, getLoginUrl } from '../lib/authRoutes'
 import { AuthNotice, AuthShell } from './AuthShell'
 import { GoogleSignInButton } from './GoogleSignInButton'
@@ -49,12 +49,11 @@ export function HealthLoginView({ baseUrl, onLogin, initialMessage }: Props) {
     }
   }
 
-  async function handleGoogleSuccess(token: string) {
+  async function handleGoogleSuccess(token: string, user: AuthUser) {
     setError(null)
     setSubmitting(true)
     try {
       setAccessToken(token)
-      const user = await fetchMe(baseUrl)
       onLogin(user)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')

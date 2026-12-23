@@ -20,13 +20,13 @@ type Props = {
 }
 
 export function GoogleSignupView({ baseUrl, onCreated }: Props) {
-  const [companyName, setCompanyName] = useState('')
+  const token = readGoogleSignupToken()
+  const profile = token ? decodeGoogleSignupToken(token) : null
+  const [companyName, setCompanyName] = useState(() => profile?.name?.trim() || '')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [acceptPrivacy, setAcceptPrivacy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const token = readGoogleSignupToken()
-  const profile = token ? decodeGoogleSignupToken(token) : null
 
   useEffect(() => {
     document.title = `Crear cuenta · ${BRAND_NAME}`

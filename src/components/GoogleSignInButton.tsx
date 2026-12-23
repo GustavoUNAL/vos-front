@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { getApiBase, loginWithGoogleIdToken } from '../api'
+import { getApiBase, loginWithGoogleIdToken, type AuthUser } from '../api'
 
 /** Identificador público de VOS. No es un secreto. */
 const VOS_GOOGLE_CLIENT_ID =
@@ -34,6 +34,7 @@ type GoogleId = {
     cancel_on_tap_outside?: boolean
   }) => void
   renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void
+  prompt: () => void
 }
 
 declare global {
@@ -45,22 +46,33 @@ declare global {
 function loadGoogleIdentity(): Promise<void> {
   if (window.google?.accounts?.id) return Promise.resolve()
   return new Promise((resolve, reject) => {
+    const started = Date.now()
+    const fail = () => reject(new Error('No se pudo cargar Google'))
+    const waitUntilReady = () => {
+      if (window.google?.accounts?.id) {
+        resolve()
+        return
+      }
+      if (Date.now() - started > 8000) {
+        fail()
+        return
+      }
+      window.setTimeout(waitUntilReady, 40)
+    }
+
     const previous = document.querySelector<HTMLScriptElement>('script[data-vos-gsi]')
     if (previous) {
-      previous.addEventListener('load', () => resolve(), { once: true })
-      previous.addEventListener(
-        'error',
-        () => reject(new Error('No se pudo cargar Google')),
-        { once: true },
-      )
+      previous.addEventListener('error', fail, { once: true })
+      waitUntilReady()
       return
     }
+
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
     script.dataset.vosGsi = '1'
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error('No se pudo cargar Google'))
+    script.onload = () => waitUntilReady()
+    script.onerror = fail
     document.head.appendChild(script)
   })
 }
@@ -69,7 +81,7 @@ type Props = {
   returnTo?: 'login' | 'health'
   label?: string
   disabled?: boolean
-  onSuccess: (token: string) => void | Promise<void>
+  onSuccess: (token: string, user: AuthUser) => void | Promise<void>
   onSignup?: (signupToken: string) => void | Promise<void>
   onError?: (message: string) => void
 }
@@ -103,7 +115,7 @@ export function GoogleSignInButton({
           }
           return
         }
-        await succeed(result.accessToken)
+        await succeed(result.accessToken, result.user)
       } catch (error) {
         fail?.(error instanceof Error ? error.message : 'No se pudo iniciar sesión con Google.')
       }
@@ -138,10 +150,11 @@ export function GoogleSignInButton({
             else handlers.current.onError?.('No se pudo iniciar sesión con Google.')
           },
           context: returnTo === 'health' ? 'use' : 'signin',
-          auto_select: false,
+          auto_select: true,
           cancel_on_tap_outside: true,
         })
         paint()
+        if (returnTo !== 'health') window.google.accounts.id.prompt()
       })
       .catch((error: unknown) => {
         if (!cancelled) {
