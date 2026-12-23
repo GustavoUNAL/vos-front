@@ -38,14 +38,15 @@ export function buildLauncherApps(options?: {
       return apps.filter((app) => canAccessView(user, app.view))
     }
     if (activeBusinessType(user) === 'personal' || user?.companyId === 'seed-main') {
-      // Secuencia Main: Aura → Notas → Pendientes → Agenda → Proyectos → Dinero
       const apps: LauncherApp[] = [
         { view: 'aura', label: 'Aura', group: 'aura' },
         { view: 'notes', label: 'Notas', group: 'notes' },
         { view: 'tasks', label: 'Pendientes', group: 'tasks' },
         { view: 'booking', label: 'Agenda', group: 'booking' },
         { view: 'projects', label: 'Proyectos', group: 'projects' },
-        { view: 'analytics', label: 'Dinero', group: 'finance' },
+        { view: 'gastos', label: 'Gastos', group: 'finance' },
+        { view: 'relations', label: 'Relaciones', group: 'relations' },
+        { view: 'time', label: 'Tiempo', group: 'time' },
       ]
       return apps
         .filter((app) => canAccessView(user, app.view))

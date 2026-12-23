@@ -865,6 +865,16 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
   --odoo-accent: #0f766e;
 }
 
+.odoo-app-tile--relations,
+.app-launcher-tile--relations {
+  --odoo-accent: #be185d;
+}
+
+.odoo-app-tile--time,
+.app-launcher-tile--time {
+  --odoo-accent: #b45309;
+}
+
 /* ——— Pantalla de inicio (homemenu) ——— */
 .odoo-home {
   width: 100%;
@@ -872,6 +882,45 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
   margin-inline: auto;
   padding: 1.5rem 1rem 2rem;
   box-sizing: border-box;
+}
+
+@media (min-width: 900px) {
+  .app-shell--desktop-header .odoo-home,
+  .app-shell--desktop-header .odoo-home:has(.odoo-home__workspace--centered) {
+    max-width: 56rem;
+    margin-inline: auto;
+  }
+
+  .app-shell--desktop-header .odoo-home__workspace,
+  .app-shell--desktop-header .odoo-home__workspace--centered {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  .app-shell--desktop-header .odoo-home__modules,
+  .app-shell--desktop-header .ops-pulse,
+  .app-shell--desktop-header .company-journal {
+    width: 100%;
+    max-width: 46rem;
+    margin-inline: auto;
+  }
+
+  .app-shell--desktop-header .odoo-home__section,
+  .app-shell--desktop-header .odoo-home__hero,
+  .app-shell--desktop-header .odoo-home__title,
+  .app-shell--desktop-header .odoo-home__lead {
+    text-align: center;
+  }
+
+  .app-shell--desktop-header .odoo-home__grid,
+  .app-shell--desktop-header .odoo-home__modules--sequence .odoo-home__grid {
+    justify-content: center;
+    margin-inline: auto;
+  }
 }
 
 .odoo-home:has(.odoo-home__workspace--centered) {
@@ -1308,24 +1357,21 @@ html[data-theme='dark'] .odoo-navbar .brand-mark__ia,
     max-width: 56rem;
   }
 
-  .odoo-home__workspace:not(.odoo-home__workspace--centered) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 23rem;
-    gap: 1.75rem;
-    align-items: start;
-  }
-
+  .odoo-home__workspace:not(.odoo-home__workspace--centered),
   .odoo-home__workspace--centered {
     display: flex;
     flex-direction: column;
     align-items: center;
     width: 100%;
     max-width: none;
+    gap: 1.5rem;
   }
 
   .company-journal {
-    position: sticky;
-    top: 5.2rem;
+    position: static;
+    width: 100%;
+    max-width: 46rem;
+    margin-inline: auto;
   }
 
   .odoo-home__grid {

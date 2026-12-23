@@ -11,3 +11,5 @@ export type NavGroupId =
   | 'booking'
   | 'aura'
   | 'notes'
+  | 'relations'
+  | 'time'

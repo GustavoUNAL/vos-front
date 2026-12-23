@@ -95,14 +95,22 @@ export function buildDesktopNavGroups(options: {
           label: '05 Proyectos',
           items: [{ view: 'projects', label: 'Proyectos' }],
         },
-      ]
-      if (options.canViewFinance ?? canViewFinance(user)) {
-        groups.push({
+        {
           id: 'finance',
-          label: '06 Dinero',
-          items: [{ view: 'analytics', label: 'Dinero' }],
-        })
-      }
+          label: '06 Gastos',
+          items: [{ view: 'gastos', label: 'Gastos' }],
+        },
+        {
+          id: 'relations',
+          label: '07 Relaciones',
+          items: [{ view: 'relations', label: 'Relaciones' }],
+        },
+        {
+          id: 'time',
+          label: '08 Tiempo',
+          items: [{ view: 'time', label: 'Tiempo' }],
+        },
+      ]
       return groups
         .map((g) => ({
           ...g,

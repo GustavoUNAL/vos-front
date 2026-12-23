@@ -14,7 +14,7 @@ import { ViewBootSplash } from './DataLoadingSplash'
 import { mobileViewClass } from './mobile/mobileView'
 import './ProjectsHistoryView.css'
 
-type Props = { baseUrl: string }
+type Props = { baseUrl: string; personal?: boolean }
 
 const STATUS_LABEL: Record<ServiceProjectStatus, string> = {
   IN_PROGRESS: 'En ejecución',
@@ -39,7 +39,10 @@ const emptyForm = {
   notes: '',
 }
 
-export function ProjectsHistoryView({ baseUrl }: Props) {
+export function ProjectsHistoryView({ baseUrl, personal = false }: Props) {
+  const statusLabel: Record<ServiceProjectStatus, string> = personal
+    ? { IN_PROGRESS: 'En curso', COMPLETED: 'Hecho', CANCELLED: 'Pausado' }
+    : STATUS_LABEL
   const [projects, setProjects] = useState<ServiceProject[]>([])
   const [summary, setSummary] = useState({
     total: 0,
@@ -100,16 +103,22 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (saving) return
-    const chargedAmount = Number(String(form.chargedAmount).replace(/[^\d.]/g, ''))
-    if (!form.name.trim() || !form.address.trim() || !Number.isFinite(chargedAmount)) {
-      setError('Complete nombre, dirección y el valor cobrado.')
+    const chargedAmount = personal
+      ? 0
+      : Number(String(form.chargedAmount).replace(/[^\d.]/g, ''))
+    if (!form.name.trim() || (!personal && !form.address.trim()) || !Number.isFinite(chargedAmount)) {
+      setError(
+        personal
+          ? 'El nombre del proyecto es obligatorio.'
+          : 'Complete nombre, dirección y el valor cobrado.',
+      )
       return
     }
     setSaving(true)
     setError(null)
     const payload = {
       name: form.name.trim(),
-      address: form.address.trim(),
+      address: personal ? form.address.trim() || 'Personal' : form.address.trim(),
       description: form.description.trim(),
       chargedAmount,
       status: form.status,
@@ -151,7 +160,11 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
       <header className="projects-history__head">
         <div>
           <h1>Proyectos</h1>
-          <p className="muted">Obras y servicios de El electricista.</p>
+          <p className="muted">
+            {personal
+              ? 'Tus proyectos propios. Solo vos los ves.'
+              : 'Obras y servicios de El electricista.'}
+          </p>
         </div>
         <Button type="button" onClick={startCreate}>
           Nuevo proyecto
@@ -165,16 +178,18 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
         </div>
         <div className="projects-history__kpi">
           <strong>{summary.inProgress}</strong>
-          <span>En ejecución</span>
+          <span>{personal ? 'En curso' : 'En ejecución'}</span>
         </div>
         <div className="projects-history__kpi">
           <strong>{summary.completed}</strong>
-          <span>Cobrados</span>
+          <span>{personal ? 'Hechos' : 'Cobrados'}</span>
         </div>
-        <div className="projects-history__kpi">
-          <strong>{formatCOP(summary.chargedTotal)}</strong>
-          <span>Total cobrado</span>
-        </div>
+        {personal ? null : (
+          <div className="projects-history__kpi">
+            <strong>{formatCOP(summary.chargedTotal)}</strong>
+            <span>Total cobrado</span>
+          </div>
+        )}
       </div>
 
       <div className="projects-history__filters">
@@ -185,7 +200,7 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
             className={`projects-history__chip${filter === key ? ' is-active' : ''}`}
             onClick={() => setFilter(key)}
           >
-            {key === 'all' ? 'Todos' : STATUS_LABEL[key]}
+            {key === 'all' ? 'Todos' : statusLabel[key]}
           </button>
         ))}
       </div>
@@ -200,43 +215,47 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
         <form className="projects-history__form" onSubmit={handleSubmit}>
           <h2>{editingId ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>
           <Label>
-            <span>Trabajo</span>
+            <span>{personal ? 'Proyecto' : 'Trabajo'}</span>
             <Input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="Instalación de ducha"
+              placeholder={personal ? 'Aprender piano, mudanza, side project' : 'Instalación de ducha'}
               required
             />
           </Label>
-          <Label>
-            <span>Dirección / sitio</span>
-            <Input
-              value={form.address}
-              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-              placeholder="Calle 12D #6-18, Barrio El Pilar"
-              required
-            />
-          </Label>
+          {personal ? null : (
+            <Label>
+              <span>Dirección / sitio</span>
+              <Input
+                value={form.address}
+                onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+                placeholder="Calle 12D #6-18, Barrio El Pilar"
+                required
+              />
+            </Label>
+          )}
           <Label>
             <span>Descripción</span>
             <Input
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Detalle del trabajo"
+              placeholder={personal ? 'Siguiente paso o detalle' : 'Detalle del trabajo'}
             />
           </Label>
           <div className="projects-history__form-row">
-            <Label>
-              <span>Valor cobrado (COP)</span>
-              <Input
-                type="number"
-                min={0}
-                step="1000"
-                value={form.chargedAmount}
-                onChange={(e) => setForm((f) => ({ ...f, chargedAmount: e.target.value }))}
-                required
-              />
-            </Label>
+            {personal ? null : (
+              <Label>
+                <span>Valor cobrado (COP)</span>
+                <Input
+                  type="number"
+                  min={0}
+                  step="1000"
+                  value={form.chargedAmount}
+                  onChange={(e) => setForm((f) => ({ ...f, chargedAmount: e.target.value }))}
+                  required
+                />
+              </Label>
+            )}
             <Label>
               <span>Estado</span>
               <select
@@ -246,9 +265,9 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
                   setForm((f) => ({ ...f, status: e.target.value as ServiceProjectStatus }))
                 }
               >
-                <option value="IN_PROGRESS">En ejecución</option>
-                <option value="COMPLETED">Cobrado</option>
-                <option value="CANCELLED">Cancelado</option>
+                <option value="IN_PROGRESS">{personal ? 'En curso' : 'En ejecución'}</option>
+                <option value="COMPLETED">{personal ? 'Hecho' : 'Cobrado'}</option>
+                <option value="CANCELLED">{personal ? 'Pausado' : 'Cancelado'}</option>
               </select>
             </Label>
           </div>
@@ -288,14 +307,18 @@ export function ProjectsHistoryView({ baseUrl }: Props) {
                 <span
                   className={`projects-history__badge projects-history__badge--${project.status.toLowerCase()}`}
                 >
-                  {STATUS_LABEL[project.status]}
+                  {statusLabel[project.status]}
                 </span>
               </div>
-              <p className="projects-history__address">{project.address}</p>
+              {personal ? null : (
+                <p className="projects-history__address">{project.address}</p>
+              )}
               {project.description ? (
                 <p className="muted">{project.description}</p>
               ) : null}
-              <p className="projects-history__amount">{formatCOP(project.chargedAmount)}</p>
+              {personal ? null : (
+                <p className="projects-history__amount">{formatCOP(project.chargedAmount)}</p>
+              )}
               {project.notes ? <p className="muted">{project.notes}</p> : null}
               <div className="projects-history__card-actions">
                 <button type="button" className="projects-history__link" onClick={() => startEdit(project)}>

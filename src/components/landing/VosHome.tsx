@@ -1,73 +1,236 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import {
+  CalendarDays,
+  CheckSquare,
+  ClipboardList,
+  FolderKanban,
+  HardHat,
+  MessageCircle,
+  Package,
+  ShoppingBag,
+  ShoppingCart,
+  Stethoscope,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { BRAND_NAME } from '../../lib/brand'
 import { getLoginUrl, getRegisterUrl } from '../../lib/authRoutes'
 import { BrandMark } from '../BrandMark'
 import { SiteFooter } from '../SiteFooter'
 
 type Props = {
+  theme?: 'dark' | 'light'
+  onToggleTheme?: () => void
   onLoginClick?: () => void
   onStartClick?: () => void
 }
 
+type DemoAnswer = {
+  id: string
+  keys: string[]
+  q: string
+  a: string
+  meta: string
+  figure?: string
+  hint?: string
+  steps: string[]
+  slots?: { time: string; label: string }[]
+}
+
 const NAV = [
-  { id: 'plataforma', label: 'Plataforma' },
-  { id: 'capacidades', label: 'Capacidades' },
+  { id: 'productos', label: 'Productos' },
+  { id: 'modulos', label: 'Módulos' },
+  { id: 'empresas', label: 'Empresas' },
   { id: 'inteligencia', label: 'Inteligencia' },
-  { id: 'soluciones', label: 'Soluciones' },
-  { id: 'arquitectura', label: 'Arquitectura' },
 ] as const
 
-const LAYERS = [
-  { name: 'Organizaciones', text: 'Cada empresa tiene su propio espacio. Los datos no se mezclan.' },
-  { name: 'Usuarios y permisos', text: 'Cada persona entra según su rol. Ve y cambia solo lo que le corresponde.' },
-  { name: 'Datos compartidos', text: 'Una venta, un movimiento de stock y una cita viven en el mismo registro.' },
-  { name: 'Aplicaciones', text: 'Ventas, inventario, caja, agenda, tienda, proyectos y el consultorio odontológico.' },
-  { name: 'Inteligencia', text: 'El asistente consulta esos registros y responde con el permiso de quien pregunta.' },
+const MODULES = [
+  { label: 'Ventas', icon: ShoppingBag, hint: 'Caja, cobros y mostrador' },
+  { label: 'Inventario', icon: Package, hint: 'Stock, recetas e insumos' },
+  { label: 'Compras', icon: ShoppingCart, hint: 'Pedidos y proveedores' },
+  { label: 'Finanzas', icon: Wallet, hint: 'Caja, cobros y pagos' },
+  { label: 'Agenda', icon: CalendarDays, hint: 'Turnos y disponibilidad' },
+  { label: 'Citas', icon: ClipboardList, hint: 'Reservas y seguimiento' },
+  { label: 'Clínica', icon: Stethoscope, hint: 'Pacientes e historia' },
+  { label: 'Proyectos', icon: FolderKanban, hint: 'Clientes y entregas' },
+  { label: 'Obras', icon: HardHat, hint: 'Visitas y materiales' },
+  { label: 'Personal', icon: Users, hint: 'Equipo y turnos' },
+  { label: 'Tareas', icon: CheckSquare, hint: 'Pendientes del día' },
+  { label: 'Asistente', icon: MessageCircle, hint: 'Consulta la operación' },
 ] as const
 
-const CAPABILITIES = [
-  ['ERP', 'Catálogo, compras, inventario y operación en un solo sistema.'],
-  ['CRM', 'El cliente se arma con ventas y citas ya registradas.'],
-  ['Finanzas', 'Ventas, compras, gastos y caja, leídos de la operación.'],
-  ['Inventarios', 'Existencias, recetas y compras sobre el mismo stock.'],
-  ['Ventas', 'Punto de venta, comandas y el historial de cada transacción.'],
-  ['Comercio digital', 'La tienda publica el mismo catálogo y descuenta el mismo inventario.'],
-  ['Proyectos', 'Trabajos con cliente, estado y siguiente paso.'],
-  ['Equipos', 'Personal, turnos y tareas del negocio.'],
-  ['Analítica', 'Indicadores a partir de lo que ya quedó guardado.'],
-  ['Asistente', 'Preguntas sobre la operación, contestadas con esos datos.'],
+const BUSINESSES = [
+  { name: 'Cafetería', hint: 'Caja, recetas e inventario', tag: '01' },
+  { name: 'Restaurante', hint: 'Comandas, insumos y personal', tag: '02' },
+  { name: 'Tienda', hint: 'Catálogo, stock y mostrador', tag: '03' },
+  { name: 'Barbería', hint: 'Agenda pública y cobro', tag: '04' },
+  { name: 'Clínica', hint: 'Pacientes, citas e inventario', tag: '05' },
+  { name: 'Servicios', hint: 'Clientes, proyectos y seguimiento', tag: '06' },
+  { name: 'Energía y obras', hint: 'Visitas, materiales y cuadrilla', tag: '07' },
+  { name: 'Otro negocio', hint: 'Módulos a la medida', tag: '08' },
 ] as const
 
-const QUESTIONS = [
+const TALKS = [
   {
-    q: '¿Cómo cerró la operación esta semana?',
-    a: 'Lee ventas, medios de pago y el cierre. Responde con lo que está registrado, no con una estimación.',
+    id: 'caja',
+    label: 'Caja',
+    q: '¿Cómo cerró la caja?',
+    a: 'Caja $312.400. Nequi $170.000. El turno cerró sin diferencias.',
+    meta: 'Finanzas · hoy 18:42',
   },
   {
-    q: '¿Qué se está agotando?',
-    a: 'Cruza existencias y recetas. Señala lo que está bajo si ese movimiento ya está en el inventario.',
+    id: 'citas',
+    label: 'Agenda',
+    q: '¿Qué citas hay mañana?',
+    a: 'Control 09:00, valoración 11:30 y seguimiento 16:00.',
+    meta: 'Agenda · mañana',
   },
   {
-    q: '¿Cuánto debería haber en caja?',
-    a: 'Separa el movimiento de efectivo y de Nequi a partir de las ventas y los gastos cargados.',
+    id: 'obra',
+    label: 'Obras',
+    q: '¿Qué material falta en la obra?',
+    a: 'Cable 12. Quedan 18 metros. El resto del pedido ya está en sitio.',
+    meta: 'Obras · inventario',
+  },
+  {
+    id: 'cobro',
+    label: 'Cobros',
+    q: '¿Cuánto hay por cobrar?',
+    a: 'Dos cobros pendientes. El más alto es de $1.240.000.',
+    meta: 'Finanzas · cartera',
   },
 ] as const
 
-const SOLUTIONS = [
-  ['VOS Gastro', 'Comandas, recetas, mesas y cierre para cafés y restaurantes.'],
-  ['VOS Retail', 'Catálogo de mostrador y tienda con un inventario compartido.'],
-  ['VOS Health', 'Módulo odontológico: agenda del consultorio y ficha de pacientes.'],
-  ['VOS Services', 'Reservas, servicios y cobro para negocios que viven de citas.'],
-  ['VOS Projects', 'Proyectos, equipo y tareas sobre los mismos clientes.'],
+const DEMO: DemoAnswer[] = [
+  {
+    id: 'caja',
+    keys: ['caja', 'cerro', 'cierre', 'nequi', 'efectivo', 'vendio', 'venta'],
+    q: '¿Cómo cerró la caja?',
+    a: 'Caja $312.400. Nequi $170.000. El turno cerró sin diferencias.',
+    meta: 'Finanzas · hoy 18:42',
+    figure: '$312.400',
+    hint: 'Caja de hoy, Nequi $170.000.',
+    steps: ['Leyó caja y Nequi', 'Cruzó el turno de hoy', 'Confirmó el cierre'],
+  },
+  {
+    id: 'citas',
+    keys: ['cita', 'citas', 'agenda', 'manana', 'turno', 'valoracion', 'control'],
+    q: '¿Qué citas hay mañana?',
+    a: 'Control 09:00, valoración 11:30 y seguimiento 16:00.',
+    meta: 'Agenda · mañana',
+    figure: '3 citas',
+    hint: 'Mañana: control, valoración y seguimiento.',
+    steps: ['Abrió la agenda', 'Filtró el día de mañana', 'Confirmó 3 citas'],
+    slots: [
+      { time: '09:00', label: 'Control' },
+      { time: '11:30', label: 'Valoración' },
+      { time: '16:00', label: 'Seguimiento' },
+      { time: '17:30', label: 'Cierre de caja' },
+    ],
+  },
+  {
+    id: 'hoy',
+    keys: ['hoy'],
+    q: '¿Qué hay hoy?',
+    a: 'Hoy quedan 2 citas: seguimiento 15:00 y cierre de caja 18:00.',
+    meta: 'Agenda · hoy',
+    figure: '2 citas',
+    hint: 'Hoy: seguimiento y cierre de caja.',
+    steps: ['Abrió la agenda', 'Filtró el día de hoy', 'Confirmó 2 citas'],
+    slots: [
+      { time: '15:00', label: 'Seguimiento' },
+      { time: '18:00', label: 'Cierre de caja' },
+    ],
+  },
+  {
+    id: 'obra',
+    keys: ['obra', 'obras', 'material', 'cable', 'falta'],
+    q: '¿Qué material falta en la obra?',
+    a: 'Cable 12. Quedan 18 metros. El resto del pedido ya está en sitio.',
+    meta: 'Obras · inventario',
+    figure: '18 m',
+    hint: 'Cable 12 pendiente en obra.',
+    steps: ['Leyó el inventario de obra', 'Cruzó el pedido abierto', 'Confirmó el faltante'],
+  },
+  {
+    id: 'cobro',
+    keys: ['cobrar', 'cobro', 'cobros', 'cartera', 'pendiente', 'deuda'],
+    q: '¿Cuánto hay por cobrar?',
+    a: 'Dos cobros pendientes. El más alto es de $1.240.000.',
+    meta: 'Finanzas · cartera',
+    figure: '$1.240.000',
+    hint: 'El cobro más alto sigue pendiente.',
+    steps: ['Leyó cartera', 'Ordenó por monto', 'Confirmó 2 pendientes'],
+  },
+  {
+    id: 'stock',
+    keys: ['inventario', 'stock', 'insumo', 'queda', 'quedan'],
+    q: '¿Qué queda en inventario?',
+    a: 'Café en grano: 4,2 kg. Leche: 11 L. El resto está sobre el mínimo.',
+    meta: 'Inventario · ahora',
+    figure: '4,2 kg',
+    hint: 'Café en grano, el insumo más justo.',
+    steps: ['Leyó existencias', 'Comparó con el mínimo', 'Marcó el café en grano'],
+  },
+]
+
+const FALLBACK: DemoAnswer = {
+  id: 'fallback',
+  keys: [],
+  q: '',
+  a: 'En esta demo respondo sobre caja, agenda, obras, inventario y cobros. Entra para consultar los datos reales de tu empresa.',
+  meta: 'Demo · VOS IA',
+  figure: 'Demo',
+  hint: 'Prueba: ¿Cómo cerró la caja?',
+  steps: ['Leyó la pregunta', 'Buscó en la demo', 'Dejó una pista para continuar'],
+}
+
+const LIVE = [
+  { time: '09:41:07', path: 'caja.cerrar', module: 'finanzas', status: '200' },
+  { time: '09:41:05', path: 'stock.consultar', module: 'inventario', status: '200' },
+  { time: '09:41:02', path: 'citas.manana', module: 'agenda', status: '200' },
+  { time: '09:40:58', path: 'obra.material', module: 'obras', status: '200' },
+  { time: '09:40:51', path: 'cartera.pendiente', module: 'finanzas', status: '200' },
 ] as const
 
-const NODES = [
-  { id: 'erp', label: 'Operación', x: 18, y: 28 },
-  { id: 'crm', label: 'Clientes', x: 78, y: 24 },
-  { id: 'fin', label: 'Finanzas', x: 84, y: 62 },
-  { id: 'ops', label: 'Inventario', x: 22, y: 70 },
-  { id: 'ai', label: 'Inteligencia', x: 50, y: 12 },
-] as const
+const AGENDA_DEFAULT = DEMO[1].slots ?? []
+
+function fold(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+}
+
+function hasKey(text: string, key: string) {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(text)
+}
+
+function matchDemo(question: string): DemoAnswer {
+  const text = fold(question)
+  let best: DemoAnswer | null = null
+  let score = 0
+  let longest = 0
+  for (const item of DEMO) {
+    const hits = item.keys.filter((key) => hasKey(text, key))
+    const next = hits.length
+    const nextLongest = hits.reduce((max, key) => Math.max(max, key.length), 0)
+    if (next > score || (next === score && nextLongest > longest)) {
+      best = item
+      score = next
+      longest = nextLongest
+    }
+  }
+  if (hasKey(text, 'hoy') && (hasKey(text, 'cita') || hasKey(text, 'citas') || hasKey(text, 'agenda') || hasKey(text, 'hay'))) {
+    return DEMO.find((item) => item.id === 'hoy') ?? FALLBACK
+  }
+  return best ?? FALLBACK
+}
+
+function thinkMs() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 160 : 900
+}
 
 function scrollToId(id: string) {
   const shell = document.querySelector('.public-shell')
@@ -78,19 +241,93 @@ function scrollToId(id: string) {
   shell.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
 }
 
-export function VosHome({ onLoginClick, onStartClick }: Props) {
+function SectionRule() {
+  return (
+    <div className="vh-rule" aria-hidden>
+      <span />
+    </div>
+  )
+}
+
+function AskComposer({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+  busy = false,
+  inputRef,
+}: {
+  value: string
+  onChange: (value: string) => void
+  onSubmit: () => void
+  placeholder: string
+  busy?: boolean
+  inputRef?: { current: HTMLInputElement | null }
+}) {
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    onSubmit()
+  }
+
+  return (
+    <form className="vh-composer" onSubmit={submit}>
+      <input
+        ref={inputRef}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        autoComplete="off"
+        enterKeyHint="send"
+        disabled={busy}
+      />
+      <button type="submit" disabled={busy || !value.trim()} aria-label="Enviar pregunta">
+        ↑
+      </button>
+    </form>
+  )
+}
+
+export function VosHome({
+  theme = 'light',
+  onToggleTheme,
+  onLoginClick,
+  onStartClick,
+}: Props) {
   const loginUrl = getLoginUrl()
   const startUrl = getRegisterUrl()
+  const intelInput = useRef<HTMLInputElement>(null)
+  const timers = useRef<number[]>([])
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [question, setQuestion] = useState(0)
-  const answer = QUESTIONS[question] ?? QUESTIONS[0]
+  const [talk, setTalk] = useState(0)
+  const [intelDraft, setIntelDraft] = useState('')
+  const [intelLive, setIntelLive] = useState<{
+    id: string
+    q: string
+    a: string
+    meta: string
+    thinking: boolean
+  } | null>(null)
+  const [chatDraft, setChatDraft] = useState('')
+  const [chatAsk, setChatAsk] = useState('¿Cómo cerró la caja?')
+  const [chatAnswer, setChatAnswer] = useState(DEMO[0])
+  const [chatThinking, setChatThinking] = useState(false)
+  const [motorDraft, setMotorDraft] = useState('')
+  const [motorAnswer, setMotorAnswer] = useState(DEMO[0])
+  const [motorThinking, setMotorThinking] = useState(false)
+  const [agendaDraft, setAgendaDraft] = useState('')
+  const [agendaTitle, setAgendaTitle] = useState('Mañana · 3 citas')
+  const [agendaSlots, setAgendaSlots] = useState(AGENDA_DEFAULT)
+  const [agendaNote, setAgendaNote] = useState('')
+  const [agendaThinking, setAgendaThinking] = useState(false)
+  const night = theme === 'dark'
 
   useEffect(() => {
     document.title = `${BRAND_NAME} — La infraestructura inteligente para gestionar empresas`
     document.querySelector('meta[name="description"]')?.setAttribute(
       'content',
-      'VOS IA es una plataforma modular: gestión, ventas, inventario, finanzas y un asistente que consulta los datos de cada empresa.',
+      'VOS IA reúne ventas, inventario, agenda, clínica, obras e inteligencia para distintos tipos de empresa.',
     )
   }, [])
 
@@ -103,9 +340,27 @@ export function VosHome({ onLoginClick, onStartClick }: Props) {
     return () => shell.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    return () => {
+      timers.current.forEach((id) => window.clearTimeout(id))
+    }
+  }, [])
+
+  function later(fn: () => void) {
+    const id = window.setTimeout(fn, thinkMs())
+    timers.current.push(id)
+  }
+
   function go(id: string) {
     setOpen(false)
-    scrollToId(id)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => scrollToId(id))
+    })
+  }
+
+  function tryQuestion() {
+    go('inteligencia')
+    window.setTimeout(() => intelInput.current?.focus(), 420)
   }
 
   function login(e: MouseEvent<HTMLAnchorElement>) {
@@ -120,195 +375,492 @@ export function VosHome({ onLoginClick, onStartClick }: Props) {
     onStartClick()
   }
 
+  function askIntel(question: string) {
+    const q = question.trim()
+    if (!q || intelLive?.thinking) return
+    const hit = matchDemo(q)
+    setIntelDraft('')
+    setIntelLive({ id: hit.id, q, a: '', meta: hit.meta, thinking: true })
+    const idx = TALKS.findIndex((item) => item.id === hit.id)
+    if (idx >= 0) setTalk(idx)
+    later(() => {
+      setIntelLive({ id: hit.id, q, a: hit.a, meta: hit.meta, thinking: false })
+    })
+  }
+
+  function askChat() {
+    const q = chatDraft.trim()
+    if (!q || chatThinking) return
+    const hit = matchDemo(q)
+    setChatDraft('')
+    setChatAsk(q)
+    setChatThinking(true)
+    later(() => {
+      setChatAnswer(hit)
+      setChatThinking(false)
+    })
+  }
+
+  function askMotor() {
+    const q = motorDraft.trim()
+    if (!q || motorThinking) return
+    const hit = matchDemo(q)
+    setMotorDraft('')
+    setMotorThinking(true)
+    later(() => {
+      setMotorAnswer(hit)
+      setMotorThinking(false)
+    })
+  }
+
+  function askAgenda() {
+    const q = agendaDraft.trim()
+    if (!q || agendaThinking) return
+    const hit = matchDemo(q)
+    setAgendaDraft('')
+    setAgendaThinking(true)
+    later(() => {
+      if (hit.slots?.length) {
+        setAgendaSlots(hit.slots)
+        setAgendaTitle(hit.id === 'hoy' ? 'Hoy · 2 citas' : 'Mañana · 3 citas')
+        setAgendaNote('')
+      } else {
+        setAgendaNote(hit.a)
+        setAgendaTitle(hit.meta)
+      }
+      setAgendaThinking(false)
+    })
+  }
+
+  const currentTalk = TALKS[talk] ?? TALKS[0]
+  const selectedTalk = intelLive ? TALKS.findIndex((item) => item.id === intelLive.id) : talk
+  const intelQ = intelLive?.q ?? currentTalk.q
+  const intelA = intelLive ? intelLive.a : currentTalk.a
+  const intelMeta = intelLive?.meta ?? currentTalk.meta
+  const intelThinking = Boolean(intelLive?.thinking)
+
   return (
     <>
       <header className={scrolled ? 'vh-nav is-scrolled' : 'vh-nav'}>
         <div className="vh-wrap vh-nav__bar">
-          <a className="vh-nav__brand" href="#/" aria-label={`${BRAND_NAME} inicio`} onClick={(e) => { e.preventDefault(); go('top') }}>
+          <a
+            className="vh-nav__brand"
+            href="#/"
+            aria-label={`${BRAND_NAME} inicio`}
+            onClick={(e) => {
+              e.preventDefault()
+              go('top')
+            }}
+          >
             <BrandMark size="sm" />
           </a>
           <ul className="vh-nav__links">
             {NAV.map((item) => (
               <li key={item.id}>
-                <button type="button" onClick={() => go(item.id)}>{item.label}</button>
+                <button type="button" onClick={() => go(item.id)}>
+                  {item.label}
+                </button>
               </li>
             ))}
           </ul>
           <div className="vh-nav__actions">
-            <a className="vh-btn vh-btn--ghost" href={loginUrl} onClick={login}>Iniciar sesión</a>
-            <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>Comenzar</a>
+            <ThemeButton night={night} onToggle={onToggleTheme} />
+            <a className="vh-btn vh-btn--ghost" href={loginUrl} onClick={login}>
+              Entrar
+            </a>
+            <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>
+              Comenzar
+            </a>
           </div>
+          <ThemeButton night={night} onToggle={onToggleTheme} compact />
           <button
             type="button"
-            className="vh-nav__menu"
+            className={open ? 'vh-nav__menu is-open' : 'vh-nav__menu'}
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+            <span />
+            <span />
           </button>
         </div>
         <div className={open ? 'vh-wrap vh-drawer is-open' : 'vh-wrap vh-drawer'}>
           {NAV.map((item) => (
-            <button key={item.id} type="button" onClick={() => go(item.id)}>{item.label}</button>
+            <button key={item.id} type="button" onClick={() => go(item.id)}>
+              {item.label}
+            </button>
           ))}
-          <a href={loginUrl} onClick={login}>Iniciar sesión</a>
-          <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>Comenzar</a>
+          <button type="button" onClick={onToggleTheme}>
+            {night ? 'Modo claro' : 'Modo nocturno'}
+          </button>
+          <a href={loginUrl} onClick={login}>
+            Entrar
+          </a>
+          <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>
+            Comenzar
+          </a>
         </div>
       </header>
 
       <main id="top">
-        <section className="vh-wrap vh-hero" aria-labelledby="vh-hero-title">
-          <div>
-            <p className="vh-kicker">Plataforma empresarial</p>
-            <h1 id="vh-hero-title">
-              Una plataforma para todo lo que tu empresa puede llegar a ser.
-            </h1>
-            <p className="vh-lead">
-              VOS IA conecta la gestión empresarial, las operaciones y la inteligencia artificial en un ecosistema modular diseñado para crecer.
-            </p>
-            <div className="vh-hero__cta">
-              <button className="vh-btn vh-btn--solid" type="button" onClick={() => go('plataforma')}>Explorar la plataforma</button>
-              <button className="vh-btn vh-btn--line" type="button" onClick={() => go('soluciones')}>Conocer nuestras soluciones</button>
-            </div>
-          </div>
-          <CoreMap />
-        </section>
-
-        <section className="vh-section" id="plataforma" aria-labelledby="vh-platform">
+        <section className="vh-hero" aria-labelledby="vh-hero-title">
           <div className="vh-wrap">
-            <p className="vh-kicker">La plataforma</p>
-            <h2 id="vh-platform">Todo comienza con una plataforma.</h2>
-            <p className="vh-section__lead">
-              VOS IA es la base. Las aplicaciones de una empresa comparten organización, permisos y datos. Una solución nueva no abre otro sistema: se apoya en el mismo registro.
+            <p className="vh-kicker">
+              <span>VOS IA</span>
+              <span>Infraestructura para empresas</span>
             </p>
-            <ol className="vh-layers">
-              {LAYERS.map((layer, i) => (
-                <li key={layer.name}>
-                  <span>{String(i + 1).padStart(2, '0')}</span>
-                  <strong>{layer.name}</strong>
-                  <p>{layer.text}</p>
-                </li>
-              ))}
-            </ol>
+            <div className="vh-hero__grid">
+              <h1 id="vh-hero-title">
+                Opera más lejos
+                <br />
+                con VOS.
+              </h1>
+              <p className="vh-hero__lead">
+                <strong>IA para la operación.</strong> Pregunta sobre caja, inventario, agenda y
+                finanzas. Responde con los datos de tu empresa.
+              </p>
+              <div className="vh-hero__cta">
+                <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>
+                  Comenzar
+                </a>
+                <button className="vh-btn vh-btn--quiet" type="button" onClick={tryQuestion}>
+                  Probar una pregunta
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
-        <section className="vh-section" id="capacidades" aria-labelledby="vh-caps">
-          <div className="vh-wrap vh-split">
-            <div>
-              <p className="vh-kicker">Capacidades</p>
-              <h2 id="vh-caps">Las capacidades que conectan una empresa.</h2>
-              <p className="vh-section__lead">
-                No son programas sueltos. Cada una escribe y lee el mismo núcleo.
-              </p>
-            </div>
-            <ul className="vh-spec">
-              {CAPABILITIES.map(([name, text]) => (
-                <li key={name}>
-                  <strong>{name}</strong>
-                  <span>{text}</span>
-                </li>
-              ))}
+        <section className="vh-section" id="productos" aria-labelledby="vh-products">
+          <div className="vh-wrap">
+            <SectionRule />
+            <p className="vh-label" id="vh-products">
+              Productos
+            </p>
+            <ul className="vh-cards">
+              <li>
+                <article className="vh-card">
+                  <div className="vh-card__copy">
+                    <h2>Consultas</h2>
+                    <p>Pregunta en lenguaje natural y recibe la cifra exacta de la operación.</p>
+                  </div>
+                  <span className="vh-card__tag">VOS CHAT</span>
+                  <div className="vh-mock vh-mock--chat">
+                    <p className="vh-bubble">{chatAsk}</p>
+                    <div className="vh-panel">
+                      <header>
+                        <span>VOS</span>
+                        <em>{chatThinking ? 'Pensando…' : '2 fuentes'}</em>
+                      </header>
+                      <strong>{chatThinking ? '···' : chatAnswer.figure}</strong>
+                      <span>{chatThinking ? 'Leyendo la operación.' : chatAnswer.hint}</span>
+                      <div className="vh-split">
+                        <i style={{ height: '62%' }} />
+                        <i style={{ height: '38%' }} />
+                      </div>
+                    </div>
+                    <AskComposer
+                      value={chatDraft}
+                      onChange={setChatDraft}
+                      onSubmit={askChat}
+                      placeholder="Pregunta sobre la operación"
+                      busy={chatThinking}
+                    />
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article className="vh-card">
+                  <div className="vh-card__copy">
+                    <h2>Módulos</h2>
+                    <p>Ventas, inventario, agenda, clínica y obras en un mismo sistema.</p>
+                  </div>
+                  <span className="vh-card__tag">VOS OS</span>
+                  <div className="vh-mock vh-mock--mods" aria-hidden>
+                    {MODULES.slice(0, 6).map((item) => (
+                      <div key={item.label} className="vh-row">
+                        <i />
+                        <span>{item.label}</span>
+                        <em>Activo</em>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article className="vh-card">
+                  <div className="vh-card__copy">
+                    <h2>Motor</h2>
+                    <p>Lee los módulos, cruza los datos y responde con precisión.</p>
+                  </div>
+                  <span className="vh-card__tag">VOS IA</span>
+                  <div className="vh-mock vh-mock--engine">
+                    <div className="vh-panel">
+                      <header>
+                        <span>{motorThinking ? 'Pensando…' : 'Pensó 1s'}</span>
+                      </header>
+                      {motorThinking ? (
+                        <p className="vh-engine__wait">Cruzando los módulos.</p>
+                      ) : (
+                        <>
+                          <ol>
+                            {motorAnswer.steps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                          <p className="vh-engine__answer">{motorAnswer.a}</p>
+                        </>
+                      )}
+                    </div>
+                    <AskComposer
+                      value={motorDraft}
+                      onChange={setMotorDraft}
+                      onSubmit={askMotor}
+                      placeholder="Pregunta sobre la operación"
+                      busy={motorThinking}
+                    />
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article className="vh-card">
+                  <div className="vh-card__copy">
+                    <h2>Agenda</h2>
+                    <p>Citas, turnos y seguimiento, listos para consultar.</p>
+                  </div>
+                  <span className="vh-card__tag">VOS AGENDA</span>
+                  <div className="vh-mock vh-mock--agenda">
+                    <div className="vh-panel">
+                      <header>
+                        <span>{agendaThinking ? 'Pensando…' : agendaTitle}</span>
+                      </header>
+                      {agendaThinking ? (
+                        <p className="vh-engine__wait">Leyendo la agenda.</p>
+                      ) : agendaNote ? (
+                        <p className="vh-engine__answer">{agendaNote}</p>
+                      ) : (
+                        agendaSlots.map((slot) => (
+                          <div key={`${slot.time}-${slot.label}`} className="vh-slot">
+                            <em>{slot.time}</em>
+                            <span>{slot.label}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <AskComposer
+                      value={agendaDraft}
+                      onChange={setAgendaDraft}
+                      onSubmit={askAgenda}
+                      placeholder="¿Qué hay mañana?"
+                      busy={agendaThinking}
+                    />
+                  </div>
+                </article>
+              </li>
+              <li className="vh-cards__wide">
+                <article className="vh-card vh-card--wide">
+                  <div className="vh-card__copy">
+                    <h2>Operación</h2>
+                    <p>Un registro vivo de lo que ocurre en la empresa, módulo por módulo.</p>
+                  </div>
+                  <span className="vh-card__tag">VOS LIVE</span>
+                  <div className="vh-mock vh-mock--live" aria-hidden>
+                    <div className="vh-panel">
+                      <header>
+                        <span>Consultas</span>
+                        <em>
+                          <i /> En vivo · empresa · producción
+                        </em>
+                      </header>
+                      {LIVE.map((row) => (
+                        <div key={row.time} className="vh-live">
+                          <time>{row.time}</time>
+                          <span>{row.path}</span>
+                          <em>{row.module}</em>
+                          <b>{row.status}</b>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              </li>
             </ul>
           </div>
         </section>
 
-        <section className="vh-section vh-dark" id="inteligencia" aria-labelledby="vh-ai">
+        <section className="vh-section" id="inteligencia" aria-labelledby="vh-ai">
           <div className="vh-wrap">
-            <p className="vh-kicker">Inteligencia artificial</p>
-            <h2 id="vh-ai">La inteligencia no es un módulo. Es parte de toda la plataforma.</h2>
-            <p className="vh-section__lead">
-              El asistente no guarda una conversación aparte. Consulta ventas, inventario, caja y el resto de lo registrado, y responde dentro del permiso de quien pregunta. Si el dato no está, no lo inventa.
-            </p>
-            <div className="vh-ai">
-              <ul className="vh-qs" role="tablist" aria-label="Consultas de ejemplo">
-                {QUESTIONS.map((item, i) => (
-                  <li key={item.q}>
-                    <button type="button" role="tab" aria-selected={i === question} className={i === question ? 'is-on' : undefined} onClick={() => setQuestion(i)}>
-                      {item.q}
-                    </button>
-                  </li>
+            <SectionRule />
+            <p className="vh-label">VOS</p>
+            <div className="vh-section__head">
+              <h2 id="vh-ai">Pregunta sobre la operación.</h2>
+              <p>Empieza con una pregunta. Termina con la cifra.</p>
+            </div>
+            <div className="vh-tabs" role="tablist" aria-label="Consultas de la operación">
+              {TALKS.map((item, i) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`vh-tab-${item.id}`}
+                  aria-selected={i === selectedTalk}
+                  aria-controls="vh-talk-panel"
+                  className={i === selectedTalk ? 'is-on' : undefined}
+                  onClick={() => {
+                    setTalk(i)
+                    setIntelLive(null)
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div
+              className="vh-window"
+              role="tabpanel"
+              id="vh-talk-panel"
+              aria-labelledby={`vh-tab-${currentTalk.id}`}
+            >
+              <aside className="vh-window__side">
+                <p>Consultas</p>
+                {TALKS.map((item, i) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={i === selectedTalk ? 'is-on' : undefined}
+                    onClick={() => askIntel(item.q)}
+                  >
+                    {item.q}
+                  </button>
                 ))}
-              </ul>
-              <article className="vh-answer" role="tabpanel">
-                <p className="vh-muted">Sobre los datos de la empresa</p>
-                <p className="vh-answer__body">{answer.a}</p>
-                <p className="vh-note">Ejemplo de cómo responde. Las cifras, cuando las hay, salen de los registros de esa empresa.</p>
-              </article>
+              </aside>
+              <div className="vh-window__main">
+                <p className="vh-window__meta">{intelMeta}</p>
+                <p className="vh-bubble">{intelQ}</p>
+                <div className="vh-reply" aria-live="polite">
+                  <p className="vh-reply__think">{intelThinking ? 'Pensando…' : 'Pensó 1s'}</p>
+                  <p>{intelThinking ? 'Leyendo los módulos de la operación.' : intelA}</p>
+                  <p className="vh-reply__src">{intelThinking ? 'VOS IA' : intelMeta}</p>
+                </div>
+                <AskComposer
+                  value={intelDraft}
+                  onChange={setIntelDraft}
+                  onSubmit={() => askIntel(intelDraft)}
+                  placeholder="Pregunta sobre la operación"
+                  busy={intelThinking}
+                  inputRef={intelInput}
+                />
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="vh-section" id="soluciones" aria-labelledby="vh-solutions">
+        <section className="vh-section" id="modulos" aria-labelledby="vh-modules">
           <div className="vh-wrap">
-            <p className="vh-kicker">Soluciones</p>
-            <h2 id="vh-solutions">Una plataforma. Diferentes industrias.</h2>
-            <p className="vh-section__lead">
-              Cada vertical usa los módulos que le sirven. Todas comparten la misma infraestructura: empresa, permisos y datos.
-            </p>
-            <ul className="vh-solutions">
-              {SOLUTIONS.map(([name, text]) => (
-                <li key={name}>
-                  <strong>{name}</strong>
-                  <span>{text}</span>
+            <SectionRule />
+            <p className="vh-label">Sistema</p>
+            <div className="vh-section__head">
+              <h2 id="vh-modules">Módulos que se activan según el negocio.</h2>
+              <p>Cada empresa enciende lo que necesita. El motor lee todos por igual.</p>
+            </div>
+            <ul className="vh-mods">
+              {MODULES.map((item) => {
+                const Icon = item.icon
+                return (
+                  <li key={item.label}>
+                    <span className="vh-mods__icon" aria-hidden>
+                      <Icon size={16} strokeWidth={1.5} />
+                    </span>
+                    <strong>{item.label}</strong>
+                    <span>{item.hint}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </section>
+
+        <section className="vh-section" id="empresas" aria-labelledby="vh-business">
+          <div className="vh-wrap">
+            <SectionRule />
+            <p className="vh-label">Cobertura</p>
+            <div className="vh-section__head">
+              <h2 id="vh-business">Hecho para distintos tipos de empresa.</h2>
+              <p>La misma plataforma, con los módulos de cada operación.</p>
+            </div>
+            <ul className="vh-biz">
+              {BUSINESSES.map((item) => (
+                <li key={item.name}>
+                  <em>{item.tag}</em>
+                  <strong>{item.name}</strong>
+                  <span>{item.hint}</span>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section className="vh-section" id="arquitectura" aria-labelledby="vh-arch">
-          <div className="vh-wrap vh-arch">
-            <div>
-              <p className="vh-kicker">Arquitectura</p>
-              <h2 id="vh-arch">Construida para conectarse y evolucionar.</h2>
-              <p className="vh-section__lead">
-                Las aplicaciones de una empresa hablan el mismo idioma porque nacen del mismo sistema. Un pedido de tienda, una comanda y una cita actualizan el mismo núcleo.
-              </p>
-            </div>
-            <ol className="vh-stack" aria-label="Capas de la plataforma">
-              <li><span>Aplicaciones</span><b>Ventas, inventario, agenda, tienda, proyectos, odontología</b></li>
-              <li><span>Inteligencia</span><b>Consultas sobre los datos ya registrados</b></li>
-              <li><span>Núcleo</span><b>Empresa, usuarios, permisos y el registro compartido</b></li>
-            </ol>
-          </div>
-        </section>
-
-        <section className="vh-section vh-dark vh-cta" aria-labelledby="vh-cta">
+        <section className="vh-close" aria-labelledby="vh-cta">
           <div className="vh-wrap">
-            <h2 id="vh-cta">El siguiente paso de tu empresa comienza aquí.</h2>
-            <p className="vh-section__lead">Descubre una nueva forma de conectar, gestionar y desarrollar soluciones empresariales.</p>
-            <div className="vh-hero__cta">
-              <button className="vh-btn vh-btn--accent" type="button" onClick={() => go('plataforma')}>Explorar VOS IA</button>
-              <a className="vh-btn vh-btn--line vh-btn--on-dark" href={startUrl} onClick={start}>Comenzar</a>
+            <div className="vh-close__card">
+              <h2 id="vh-cta">¿Qué necesitas saber de tu empresa?</h2>
+              <p>Entra, activa los módulos y pregunta sobre la operación.</p>
+              <div className="vh-hero__cta">
+                <a className="vh-btn vh-btn--solid" href={startUrl} onClick={start}>
+                  Comenzar
+                </a>
+                <a className="vh-btn vh-btn--quiet" href={loginUrl} onClick={login}>
+                  Entrar
+                </a>
+              </div>
             </div>
           </div>
         </section>
       </main>
-      <SiteFooter tagline="Una plataforma. Múltiples soluciones. Inteligencia integrada." />
+      <SiteFooter tagline="Una plataforma." />
     </>
   )
 }
 
-function CoreMap() {
+function ThemeButton({
+  night,
+  onToggle,
+  compact = false,
+}: {
+  night: boolean
+  onToggle?: () => void
+  compact?: boolean
+}) {
+  if (!onToggle) return null
   return (
-    <figure className="vh-core" aria-label="Aplicaciones conectadas al núcleo de VOS IA">
-      <svg viewBox="0 0 100 100" role="img">
-        {NODES.map((node) => (
-          <line key={node.id} x1="50" y1="50" x2={node.x} y2={node.y} />
-        ))}
-        <circle cx="50" cy="50" r="10" />
-      </svg>
-      <p className="vh-core__hub">VOS IA</p>
-      {NODES.map((node) => (
-        <span key={node.id} className={`vh-core__node vh-core__node--${node.id}`} style={{ left: `${node.x}%`, top: `${node.y}%` }}>
-          {node.label}
-        </span>
-      ))}
-      <figcaption className="vh-note">Las aplicaciones de una empresa leen y escriben el mismo núcleo.</figcaption>
-    </figure>
+    <button
+      type="button"
+      className={compact ? 'vh-theme vh-theme--compact' : 'vh-theme'}
+      aria-label={night ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'}
+      aria-pressed={night}
+      onClick={onToggle}
+    >
+      {night ? (
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path
+            d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          <path
+            d="M10.8 2.4A5.6 5.6 0 1 0 13.6 11 4.5 4.5 0 0 1 10.8 2.4Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+    </button>
   )
 }

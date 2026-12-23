@@ -8,6 +8,23 @@
     padding: 1.15rem 1.5rem 2rem;
   }
 
+  .app-shell--desktop-header:not(.app-shell--odoo-home) .app-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .app-shell--desktop-header:not(.app-shell--odoo-home) .app-main > * {
+    width: min(1120px, 100%);
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  .app-shell--desktop-header:not(.app-shell--odoo-home) .app-main > .pos-root {
+    width: min(1280px, 100%);
+    max-width: 1280px;
+  }
+
   .app-shell:not(.app-shell--mobile-dock) .app-main > .pos-root {
     max-width: none;
   }

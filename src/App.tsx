@@ -15,6 +15,7 @@ import {
   getAccessToken,
   getApiBase,
   getLastCompanyId,
+  logoutSession,
   restorePreferredCompany,
   setAccessToken,
   setCompanyId,
@@ -75,6 +76,9 @@ import { VosAssistantWidget } from './components/VosAssistantWidget'
 import { AuraChatWidget } from './components/AuraChatWidget'
 import { AuraModuleView } from './components/AuraModuleView'
 import { NotesModuleView } from './components/NotesModuleView'
+import { PersonalMoneyView } from './components/PersonalMoneyView'
+import { PersonalRelationsView } from './components/PersonalRelationsView'
+import { PersonalTimeView } from './components/PersonalTimeView'
 import { SessionWelcome } from './components/SessionWelcome'
 import {
   setPendingPurchasesDate,
@@ -258,8 +262,8 @@ export default function App() {
   }, [baseUrl])
 
   useEffect(() => {
-    // Login / Main personal: siempre claro y limpio
-    const forceLight = !user || isPersonalLifeCompany(user)
+    // Main personal: siempre claro. Landing, login y el resto respetan el tema elegido.
+    const forceLight = Boolean(user && isPersonalLifeCompany(user))
     const next = forceLight ? 'light' : theme
     if (next !== theme) {
       setTheme(next)
@@ -267,7 +271,7 @@ export default function App() {
     }
     document.documentElement.dataset.theme = next
     setThemeColor(themeColorForScheme(next))
-    if (user) persistTheme(next)
+    if (!forceLight) persistTheme(next)
   }, [theme, user])
 
   useEffect(() => {
@@ -446,6 +450,14 @@ export default function App() {
     window.history.replaceState({}, '', desired)
   }, [view, user])
 
+  async function signOut() {
+    await logoutSession()
+    setCompanyId(null)
+    setUser(null)
+    setAuthError(null)
+    navigateToLanding()
+  }
+
   function completeLogin(u: AuthUser) {
     setAuthError(null)
     if (u.isPlatformAdmin) {
@@ -495,6 +507,8 @@ export default function App() {
     if (isLandingHash()) {
       return (
         <LandingView
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onLoginClick={() => navigateToLogin(false)}
           onAccessRequestClick={() => navigateToRegister(false)}
           onHealthLoginClick={() => navigateToHealthLogin(false)}
@@ -572,8 +586,7 @@ export default function App() {
           setView(nextView)
         }}
         onLogout={() => {
-          setCompanyId(null)
-          setUser(null)
+          void signOut()
         }}
       />
     )
@@ -591,11 +604,7 @@ export default function App() {
             : undefined
         }
         onLogout={() => {
-          setAccessToken(null)
-          setCompanyId(null)
-          setUser(null)
-          setAuthError(null)
-          navigateToLogin()
+          void signOut()
         }}
       />
     )
@@ -613,11 +622,7 @@ export default function App() {
           navigateAfterLogin(u)
         }}
         onLogout={() => {
-          setAccessToken(null)
-          setCompanyId(null)
-          setUser(null)
-          setAuthError(null)
-          navigateToLogin()
+          void signOut()
         }}
       />
     )
@@ -661,11 +666,7 @@ export default function App() {
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onLogout={() => {
-            setAccessToken(null)
-            setCompanyId(null)
-            setUser(null)
-            setAuthError(null)
-            navigateToHealthLogin()
+            void signOut()
           }}
           inventorySlot={<InventoryManager baseUrl={baseUrl} />}
           analyticsSlot={<FinanceAnalyticsView baseUrl={baseUrl} />}
@@ -708,11 +709,7 @@ export default function App() {
             }
           }}
           onLogout={() => {
-            setAccessToken(null)
-            setCompanyId(null)
-            setUser(null)
-            setAuthError(null)
-            navigateToLogin()
+            void signOut()
           }}
           onSwitchCompany={handleSwitchCompany}
           baseUrl={baseUrl}
@@ -753,10 +750,7 @@ export default function App() {
               }
               user={user}
               onLogout={() => {
-                setAccessToken(null)
-                setUser(null)
-                setAuthError(null)
-                navigateToLogin()
+                void signOut()
               }}
               onSwitchCompany={handleSwitchCompany}
               baseUrl={baseUrl}
@@ -857,13 +851,22 @@ export default function App() {
             <TasksView baseUrl={baseUrl} user={user} />
           )}
           {PLATFORM_MODE && view === 'projects' && canViewProjects(user) && (
-            <ProjectsHistoryView baseUrl={baseUrl} />
+            <ProjectsHistoryView baseUrl={baseUrl} personal={personalLife} />
           )}
-          {PLATFORM_MODE && view === 'analytics' && canViewFinance(user) && (
+          {PLATFORM_MODE && view === 'analytics' && canViewFinance(user) && !personalLife && (
             <FinanceAnalyticsView baseUrl={baseUrl} />
           )}
-          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && (
+          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && personalLife && (
+            <PersonalMoneyView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && !personalLife && (
             <OperatorBillsView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'relations' && personalLife && (
+            <PersonalRelationsView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'time' && personalLife && (
+            <PersonalTimeView baseUrl={baseUrl} />
           )}
           {hasBookingModule(user) && isBookingView(view) && view !== 'home' ? (
             <BookingApp
@@ -874,11 +877,7 @@ export default function App() {
               embedded
               onHome={() => setView('home')}
               onLogout={() => {
-                setAccessToken(null)
-                setCompanyId(null)
-                setUser(null)
-                setAuthError(null)
-                navigateToLogin()
+                void signOut()
               }}
             />
           ) : null}

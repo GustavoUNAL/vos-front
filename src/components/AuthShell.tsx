@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { getLandingUrl } from '../lib/authRoutes'
+import { getLandingUrl, navigateToLanding } from '../lib/authRoutes'
 import { BRAND_NAME } from '../lib/brand'
 import { BrandMark } from './BrandMark'
 import '../public-shell.css'
@@ -30,11 +30,26 @@ export function AuthShell({ children, aside, navAction }: Props) {
     <div className="public-shell vos-auth">
       <header className="va-nav">
         <div className="va-nav__bar">
-          <a className="va-nav__brand" href={getLandingUrl()} aria-label={`${BRAND_NAME} inicio`}>
+          <a
+            className="va-nav__brand"
+            href={getLandingUrl()}
+            aria-label={`${BRAND_NAME} inicio`}
+            onClick={(e) => {
+              e.preventDefault()
+              navigateToLanding(false)
+            }}
+          >
             <BrandMark size="sm" />
           </a>
           <nav className="va-nav__actions" aria-label="Acceso">
-            <a className="va-btn va-btn--ghost" href={getLandingUrl()}>
+            <a
+              className="va-btn va-btn--ghost"
+              href={getLandingUrl()}
+              onClick={(e) => {
+                e.preventDefault()
+                navigateToLanding(false)
+              }}
+            >
               Inicio
             </a>
             {navAction}

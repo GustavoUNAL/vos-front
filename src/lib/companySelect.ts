@@ -45,7 +45,7 @@ export function companyHint(company: CompanySummary): string {
   const slug = company.slug.toLowerCase()
   const name = company.name.toLowerCase()
   if (slug.includes('electric') || name.includes('electric')) {
-    return 'Servicios eléctricos'
+    return 'Servicios eléctricos, remodelación e instalaciones'
   }
   if (
     slug.includes('arandano') ||
@@ -56,7 +56,7 @@ export function companyHint(company: CompanySummary): string {
     return 'Café y bar'
   }
   if (slug === 'main' || name === 'main') {
-    return 'Holding / operación general'
+    return 'Espacio personal'
   }
   if (company.modules.includes('shop')) {
     return 'Retail y tienda online'

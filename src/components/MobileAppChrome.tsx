@@ -49,6 +49,8 @@ export type MobileChromeView =
   | 'settings'
   | 'aura'
   | 'notes'
+  | 'relations'
+  | 'time'
 
 const SCREEN_TITLE: Record<MobileChromeView, string> = {
   home: 'Inicio',
@@ -77,6 +79,8 @@ const SCREEN_TITLE: Record<MobileChromeView, string> = {
   settings: 'Enlace público',
   aura: 'Aura',
   notes: 'Notas',
+  relations: 'Relaciones',
+  time: 'Tiempo',
 }
 
 export function isMobileChromeView(view: string): view is MobileChromeView {
@@ -118,7 +122,9 @@ const PERSONAL_SHEET_LINKS: SheetLink[] = [
   { view: 'tasks', label: '03 Pendientes', icon: 'tasks' },
   { view: 'booking', label: '04 Agenda', icon: 'booking' },
   { view: 'projects', label: '05 Proyectos', icon: 'projects' },
-  { view: 'analytics', label: '06 Dinero', icon: 'analytics' },
+  { view: 'gastos', label: '06 Gastos', icon: 'gastos' },
+  { view: 'relations', label: '07 Relaciones', icon: 'staff' },
+  { view: 'time', label: '08 Tiempo', icon: 'tasks' },
 ]
 
 const FULL_SHEET_LINKS: SheetLink[] = [
@@ -213,7 +219,7 @@ export function MobileAppChrome({
       { id: 'aura', label: 'Aura', view: 'aura', icon: 'assistant' },
       { id: 'notes', label: 'Notas', view: 'notes', icon: 'explorer' },
       { id: 'tasks', label: 'Pendientes', view: 'tasks', icon: 'tasks' },
-      { id: 'analytics', label: 'Dinero', view: 'analytics', icon: 'analytics' },
+      { id: 'gastos', label: 'Gastos', view: 'gastos', icon: 'gastos' },
     ]
     const energyDock: DockTab[] = [
       { id: 'home', label: 'Inicio', view: 'home', icon: 'home' },
@@ -303,7 +309,11 @@ export function MobileAppChrome({
     ? `${BRAND_NAME} · ${companyLabel}`
     : BRAND_NAME
   const homeTitle = user?.name ? greetUser(user.name) : brandLine
-  const headerTitle = isHomeScreen ? homeTitle : SCREEN_TITLE[view]
+  const headerTitle = isHomeScreen
+    ? homeTitle
+    : view === 'gastos' && (user?.companyId === 'seed-main' || user?.companySlug === 'main')
+      ? 'Gastos'
+      : SCREEN_TITLE[view]
 
   useEffect(() => {
     if (!sheetOpen) return
@@ -379,14 +389,24 @@ export function MobileAppChrome({
                 <span className="vos-mobile-header__company-switch-hint">Cambiar empresa</span>
               </button>
             ) : (
-              <h1
-                className={cn(
-                  'vos-mobile-header__title',
-                  isHomeScreen && 'vos-mobile-header__title--brand',
-                )}
+              <button
+                type="button"
+                className="vos-mobile-header__brand-btn"
+                aria-label="Ir al inicio"
+                onClick={() => {
+                  if (onHome) onHome()
+                  else onNavigate(homeView)
+                }}
               >
-                {headerTitle}
-              </h1>
+                <h1
+                  className={cn(
+                    'vos-mobile-header__title',
+                    isHomeScreen && 'vos-mobile-header__title--brand',
+                  )}
+                >
+                  {headerTitle}
+                </h1>
+              </button>
             )}
           </div>
 

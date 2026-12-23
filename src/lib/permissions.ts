@@ -66,6 +66,8 @@ export const VIEW_MODULE: Record<string, string | null> = {
   booking: 'booking',
   aura: null,
   notes: null,
+  relations: null,
+  time: null,
 }
 
 export function canAccessView(
@@ -106,8 +108,11 @@ export function canAccessView(
   if (view === 'projects') {
     return canViewProjects(user)
   }
-  if (view === 'aura' || view === 'notes') {
+  if (view === 'aura' || view === 'notes' || view === 'relations' || view === 'time') {
     return activeBusinessType(user) === 'personal' || user.companyId === 'seed-main'
+  }
+  if (view === 'gastos' && (activeBusinessType(user) === 'personal' || user.companyId === 'seed-main')) {
+    return true
   }
   if (view === 'gastos' && hasCompanyModule(user, 'dental')) {
     return hasCompanyModule(user, 'dental')
@@ -263,6 +268,9 @@ const PERSONAL_LABELS: Record<string, string> = {
   booking: 'Agenda',
   customers: 'Personas',
   analytics: 'Dinero',
+  gastos: 'Gastos',
+  relations: 'Relaciones',
+  time: 'Tiempo',
 }
 
 const ENERGY_LABELS: Record<string, string> = {

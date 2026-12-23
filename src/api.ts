@@ -2610,6 +2610,166 @@ export async function clearAuraHistory(base: string): Promise<void> {
   if (!res.ok) throw new Error(await parseJsonError(res))
 }
 
+export type PersonalMoneyKind = 'INCOME' | 'EXPENSE'
+
+export type PersonalMoneyEntry = {
+  id: string
+  kind: PersonalMoneyKind
+  amountCOP: number
+  category: string
+  note: string | null
+  occurredOn: string
+}
+
+export type PersonalMoneyList = {
+  entries: PersonalMoneyEntry[]
+  summary: { incomeCOP: number; expenseCOP: number; balanceCOP: number }
+  byCategory: { category: string; incomeCOP: number; expenseCOP: number }[]
+}
+
+export type PersonalRelation = {
+  id: string
+  name: string
+  kind: string
+  phone: string | null
+  email: string | null
+  lastContactOn: string | null
+  notes: string | null
+}
+
+export type PersonalTimeEntry = {
+  id: string
+  label: string
+  projectName: string | null
+  note: string | null
+  startedAt: string
+  endedAt: string | null
+  running: boolean
+  durationSeconds: number
+}
+
+export async function fetchPersonalMoney(base: string): Promise<PersonalMoneyList> {
+  const res = await apiFetch(`${base}/personal/money`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalMoneyList>
+}
+
+export async function createPersonalMoney(
+  base: string,
+  body: {
+    kind: PersonalMoneyKind
+    amountCOP: number
+    category?: string
+    note?: string
+    occurredOn: string
+  },
+): Promise<PersonalMoneyEntry> {
+  const res = await apiFetch(`${base}/personal/money`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalMoneyEntry>
+}
+
+export async function deletePersonalMoney(base: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base}/personal/money/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+}
+
+export async function fetchPersonalRelations(
+  base: string,
+): Promise<{ relations: PersonalRelation[] }> {
+  const res = await apiFetch(`${base}/personal/relations`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<{ relations: PersonalRelation[] }>
+}
+
+export async function createPersonalRelation(
+  base: string,
+  body: {
+    name: string
+    kind?: string
+    phone?: string
+    email?: string
+    lastContactOn?: string
+    notes?: string
+  },
+): Promise<PersonalRelation> {
+  const res = await apiFetch(`${base}/personal/relations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalRelation>
+}
+
+export async function updatePersonalRelation(
+  base: string,
+  id: string,
+  body: {
+    name: string
+    kind?: string
+    phone?: string
+    email?: string
+    lastContactOn?: string
+    notes?: string
+  },
+): Promise<PersonalRelation> {
+  const res = await apiFetch(`${base}/personal/relations/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalRelation>
+}
+
+export async function deletePersonalRelation(base: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base}/personal/relations/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+}
+
+export async function fetchPersonalTime(base: string): Promise<{
+  entries: PersonalTimeEntry[]
+  running: PersonalTimeEntry | null
+  todaySeconds: number
+}> {
+  const res = await apiFetch(`${base}/personal/time`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<{
+    entries: PersonalTimeEntry[]
+    running: PersonalTimeEntry | null
+    todaySeconds: number
+  }>
+}
+
+export async function startPersonalTime(
+  base: string,
+  body: { label: string; projectName?: string; note?: string },
+): Promise<PersonalTimeEntry> {
+  const res = await apiFetch(`${base}/personal/time/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalTimeEntry>
+}
+
+export async function stopPersonalTime(base: string): Promise<PersonalTimeEntry> {
+  const res = await apiFetch(`${base}/personal/time/stop`, { method: 'POST' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<PersonalTimeEntry>
+}
+
+export async function deletePersonalTime(base: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base}/personal/time/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await parseJsonError(res))
+}
+
 /** Main / businessType=personal → vida con Aura. */
 export function isPersonalLifeCompany(user: AuthUser | null | undefined): boolean {
   if (!user) return false

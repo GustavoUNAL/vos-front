@@ -48,14 +48,14 @@ export function OdooHomeScreen({
             isBookingLedCompany(who)
               ? '{name}, las reservas llegan por el enlace público. Atienda, marque el servicio como terminado y revíselo en el cierre del día.'
               : personal
-                ? '{name}, tu día en orden: Aura, notas, pendientes y lo demás.'
+                ? '{name}, tu vida privada: gastos, relaciones, proyectos y tiempo.'
                 : PLATFORM_MODE
                   ? '{name}, seleccione un módulo para comenzar el día.'
                   : '{name}, este es su espacio de trabajo.',
             isBookingLedCompany(who)
               ? 'Las reservas llegan por el enlace público. Atienda, marque el servicio como terminado y revíselo en el cierre del día.'
               : personal
-                ? 'Tu día en orden: Aura, notas, pendientes y lo demás.'
+                ? 'Tu vida privada: gastos, relaciones, proyectos y tiempo.'
                 : PLATFORM_MODE
                   ? 'Seleccione un módulo para comenzar.'
                   : 'Su espacio de trabajo.',
@@ -75,7 +75,7 @@ export function OdooHomeScreen({
           </h2>
           {personal ? (
             <p className="odoo-home__sequence-hint muted">
-              01 Aura → 02 Notas → 03 Pendientes → 04 Agenda → 05 Proyectos → 06 Dinero
+              01 Aura → 02 Notas → 03 Pendientes → 04 Agenda → 05 Proyectos → 06 Gastos → 07 Relaciones → 08 Tiempo
             </p>
           ) : null}
           <ul className="odoo-home__grid">

@@ -41,6 +41,22 @@
   padding: 0.65rem 1.5rem 0.35rem;
 }
 
+.platform-admin__brand {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0.1rem 0.2rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.platform-admin__brand:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--olive) 70%, #fff);
+  outline-offset: 2px;
+}
+
 .platform-admin__topbar-meta {
   display: flex;
   flex-wrap: wrap;
@@ -347,10 +363,13 @@
 @media (min-width: 900px) {
   .platform-admin__body--hub {
     padding: 2rem 2rem 3.25rem;
+    align-items: center;
+    justify-content: center;
   }
 
   .platform-hub {
-    max-width: 1120px;
+    max-width: 52rem;
+    margin-inline: auto;
   }
 
   .platform-hub .odoo-home__hero {

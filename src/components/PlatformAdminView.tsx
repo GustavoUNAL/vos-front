@@ -24,10 +24,15 @@ import {
 } from '../api'
 import { BRAND_NAME } from '../lib/brand'
 import { PUBLIC_SHOP_ENABLED } from '../shop/publicShopEnabled'
+import {
+  isOwnerProjectCompany,
+  ownerCompanyBlurb,
+  sortOwnerCompanies,
+} from '../lib/ownerCompanies'
+import { canSeeMainCompany, isMainCompany } from '../lib/mainPrivacy'
 import { companyPlanLabel, type CompanyPlanId } from '../lib/plans'
 import { buildCompanyViewHash, type AppView } from '../lib/companyRoutes'
-import { navigateToLogin } from '../lib/authRoutes'
-import { setAccessToken } from '../api'
+import { navigateToPlatform } from '../lib/authRoutes'
 import { BrandMark } from './BrandMark'
 import { PublicThemeSwitch } from './PublicThemeSwitch'
 import { AdminConfirmDialog } from './AdminConfirmDialog'
@@ -56,9 +61,7 @@ function isArandanoOperatorCompany(company: {
   shopSlug?: string | null
   status?: string
 }): boolean {
-  if (company.status && company.status !== 'ACTIVE') return false
-  const slug = (company.shopSlug || company.slug || '').trim().toLowerCase()
-  return company.id === 'seed-arandano-cafe-bar' || slug === 'arandano'
+  return isOwnerProjectCompany(company)
 }
 
 function navigatePlatformScreen(screen: AdminScreen, replace = false): void {
@@ -335,7 +338,13 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
         fetchPlatformUsers(baseUrl),
         fetchPlatformAccessRequests(baseUrl),
       ])
-      const visible = co.filter(isArandanoOperatorCompany)
+      const visible = sortOwnerCompanies(
+        co.filter(
+          (company) =>
+            isArandanoOperatorCompany(company) &&
+            (!isMainCompany(company) || canSeeMainCompany(user)),
+        ),
+      )
       setOverview(ov)
       setCompanies(visible)
       setUsers(us)
@@ -753,9 +762,12 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
   }
 
   function handleLogout() {
-    setAccessToken(null)
     onLogout()
-    navigateToLogin()
+  }
+
+  function goHome() {
+    navigatePlatformScreen('hub')
+    navigateToPlatform(false)
   }
 
   function railCards(list: PlatformCompanyRow[]) {
@@ -822,7 +834,9 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
           <div className="platform-admin__chrome">
             <div className="platform-admin__chrome-inner">
               <header className="platform-admin__topbar">
-                <BrandMark size="sm" />
+                <button type="button" className="platform-admin__brand" onClick={goHome} aria-label="Ir al inicio">
+                  <BrandMark size="sm" />
+                </button>
                 <div className="platform-admin__topbar-meta">
                   <span className="platform-admin__badge">Menú</span>
                   <span className="platform-admin__who">{firstNameOf(user.name)}</span>
@@ -875,7 +889,8 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
                         <span className="platform-hub__copy">
                           <strong>{c.name}</strong>
                           <span>
-                            {c.membersCount} personas · {c.salesCount} ventas
+                            {ownerCompanyBlurb(c) ??
+                              `${c.membersCount} personas · ${c.salesCount} ventas`}
                           </span>
                           <span className="platform-hub__route">e/{c.slug}</span>
                         </span>
@@ -923,7 +938,9 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
       <div className="platform-admin__chrome">
         <div className="platform-admin__chrome-inner">
           <header className="platform-admin__topbar">
-            <BrandMark size="sm" />
+            <button type="button" className="platform-admin__brand" onClick={goHome} aria-label="Ir al inicio">
+              <BrandMark size="sm" />
+            </button>
             <div className="platform-admin__topbar-meta">
               <span className="platform-admin__badge">Admin</span>
               <span className="platform-admin__who">{firstNameOf(user.name)}</span>
@@ -1050,8 +1067,10 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
                 <div className="platform-admin__stats platform-admin__stats--wide">
                   <article className="platform-admin__stat">
                     <span>Negocios</span>
-                    <strong>{overview.companiesCount}</strong>
-                    <small>{overview.activeCompanies} activos</small>
+                    <strong>{companies.length}</strong>
+                    <small>
+                      {companies.filter((c) => c.status === 'ACTIVE').length} activos
+                    </small>
                   </article>
                   <article className="platform-admin__stat">
                     <span>Cuentas</span>

@@ -23,6 +23,8 @@ export type LauncherIconView =
   | 'services'
   | 'aura'
   | 'notes'
+  | 'relations'
+  | 'time'
 
 export function AppLauncherIcon({
   view,
@@ -335,6 +337,23 @@ export function AppLauncherIcon({
           <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
         </svg>
       )
+    case 'relations':
+      return (
+        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <circle cx="9" cy="8.5" r="2.6" stroke="currentColor" strokeWidth="1.35" />
+          <circle cx="16" cy="9.2" r="2.2" stroke="currentColor" strokeWidth="1.35" />
+          <path d="M4.6 18.5c.7-2.8 2.6-4.3 5.4-4.3 2.8 0 4.7 1.5 5.4 4.3" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M14.2 14.6c1.7.2 3 1.3 3.6 3.4" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+        </svg>
+      )
+    case 'time':
+      return (
+        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <circle cx="12" cy="13" r="7.2" stroke="currentColor" strokeWidth="1.35" />
+          <path d="M12 9.2V13l2.6 1.8" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M9.2 3.8h5.6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+        </svg>
+      )
     default:
       return null
   }
@@ -353,4 +372,6 @@ export const LAUNCHER_GROUP_CLASS: Record<NavGroupId, string> = {
   booking: 'app-launcher-tile--booking',
   aura: 'app-launcher-tile--aura',
   notes: 'app-launcher-tile--notes',
+  relations: 'app-launcher-tile--relations',
+  time: 'app-launcher-tile--time',
 }
