@@ -197,9 +197,7 @@ export default function App() {
     () => readGoogleAuthBoot().error,
   )
   const [companyPickFromLogin, setCompanyPickFromLogin] = useState(false)
-  const [authInitializing, setAuthInitializing] = useState<boolean>(() =>
-    readGoogleAuthBoot().hasToken,
-  )
+  const [authInitializing, setAuthInitializing] = useState(true)
   const [, setPublicRouteTick] = useState(0)
 
   const isMobileNav = useMatchMedia('(max-width: 720px)')

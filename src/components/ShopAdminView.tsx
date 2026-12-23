@@ -5,6 +5,7 @@ import {
   type ShopSettings,
 } from '../api'
 import { openPublicShop } from '../shop/shopApi'
+import { PUBLIC_SHOP_ENABLED } from '../shop/publicShopEnabled'
 import { BRAND_NAME } from '../lib/brand'
 import { ViewBootSplash } from './DataLoadingSplash'
 import { useFirstName } from '../hooks/useSessionUser'
@@ -149,7 +150,7 @@ export function ShopAdminView({ baseUrl, onOpenProducts, onOpenPos }: Props) {
                     Punto de venta · Pedidos web
                   </button>
                 ) : null}
-                {settings.shopSlug ? (
+                {PUBLIC_SHOP_ENABLED && settings.shopSlug ? (
                   <button
                     type="button"
                     className="btn-primary btn-compact"
@@ -188,7 +189,15 @@ export function ShopAdminView({ baseUrl, onOpenProducts, onOpenPos }: Props) {
             </article>
           </section>
 
-          {settings.enabled && previewUrl ? (
+          {!PUBLIC_SHOP_ENABLED ? (
+            <section className="shop-admin__card shop-admin__card--wide">
+              <h2>Tienda en línea</h2>
+              <p className="muted">
+                La vitrina pública está deshabilitada por ahora. El manejo de Arándano
+                sigue en productos, inventario, compras, caja y punto de venta.
+              </p>
+            </section>
+          ) : settings.enabled && previewUrl ? (
             <section className="shop-admin__card shop-admin__card--wide">
               <h2>URLs para tu landing</h2>
               <p className="muted small">

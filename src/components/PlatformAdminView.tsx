@@ -23,6 +23,7 @@ import {
   type AccessRequestRow,
 } from '../api'
 import { BRAND_NAME } from '../lib/brand'
+import { PUBLIC_SHOP_ENABLED } from '../shop/publicShopEnabled'
 import { companyPlanLabel, type CompanyPlanId } from '../lib/plans'
 import { buildCompanyViewHash, type AppView } from '../lib/companyRoutes'
 import { navigateToLogin } from '../lib/authRoutes'
@@ -46,6 +47,18 @@ function platformScreenFromHash(): AdminScreen {
   const raw = (window.location.hash ?? '').replace(/^#/, '').split('?')[0] ?? ''
   const parts = raw.split('/').filter(Boolean)
   return parts[0] === 'platform' && parts[1] === 'admin' ? 'panel' : 'hub'
+}
+
+function isArandanoOperatorCompany(company: {
+  id?: string
+  name: string
+  slug?: string
+  shopSlug?: string | null
+  status?: string
+}): boolean {
+  if (company.status && company.status !== 'ACTIVE') return false
+  const slug = (company.shopSlug || company.slug || '').trim().toLowerCase()
+  return company.id === 'seed-arandano-cafe-bar' || slug === 'arandano'
 }
 
 function navigatePlatformScreen(screen: AdminScreen, replace = false): void {
@@ -322,15 +335,21 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
         fetchPlatformUsers(baseUrl),
         fetchPlatformAccessRequests(baseUrl),
       ])
+      const visible = co.filter(isArandanoOperatorCompany)
       setOverview(ov)
-      setCompanies(co)
+      setCompanies(visible)
       setUsers(us)
       setRequests(req)
       const mine = new Set((user.companies ?? []).map((c) => c.id))
-      const firstMine = co.find((c) => mine.has(c.id))?.id ?? co[0]?.id ?? null
-      setSelectedId((prev) => prev ?? firstMine)
+      const firstMine =
+        visible.find((c) => mine.has(c.id))?.id ?? visible[0]?.id ?? null
+      setSelectedId((prev) =>
+        prev && visible.some((c) => c.id === prev) ? prev : firstMine,
+      )
       setSelectedUserId((prev) => prev ?? us[0]?.id ?? null)
-      setFocusCompanyId((prev) => prev ?? firstMine)
+      setFocusCompanyId((prev) =>
+        prev && visible.some((c) => c.id === prev) ? prev : firstMine,
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo cargar el panel')
     } finally {
@@ -1365,7 +1384,7 @@ export function PlatformAdminView({ baseUrl, user, onEnterCompany, onLogout }: P
                         <p>
                           Plan {companyPlanLabel(detail.plan)} · Tenant{' '}
                           <code>#/e/{detail.slug}/…</code>
-                          {detail.shopSlug ? (
+                          {PUBLIC_SHOP_ENABLED && detail.shopSlug ? (
                             <>
                               {' '}
                               · Tienda <code>#/tienda/{detail.shopSlug}</code>

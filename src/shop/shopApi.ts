@@ -1,5 +1,6 @@
 import { getApiBase } from '../api'
 import { NARINO_SHOP_SLUG } from './narinoSlug'
+import { PUBLIC_SHOP_ENABLED } from './publicShopEnabled'
 
 export type ShopProduct = {
   id: string
@@ -147,6 +148,7 @@ export function navigateShop(pathAfterTienda: string): void {
 
 /** Abre la tienda pública con carrito (misma pestaña). */
 export function openPublicShop(slug?: string): void {
+  if (!PUBLIC_SHOP_ENABLED) return
   const s = slug?.trim() || DEFAULT_SLUG
   if (s === NARINO_SHOP_SLUG) {
     window.location.assign(`/tienda/${s}`)

@@ -11,6 +11,8 @@ import './styles/landing-mobile.css'
 import App from './App.tsx'
 import { PublicShopApp } from './shop/PublicShopApp'
 import { isPublicShopRoute } from './shop/shopApi'
+import { PUBLIC_SHOP_ENABLED } from './shop/publicShopEnabled'
+import { PublicShopDisabled } from './shop/PublicShopDisabled'
 import { isNarinoPublicRoute } from './shop/narinoSlug'
 import { PublicBookingApp } from './booking/PublicBookingApp'
 import { isPublicBookingRoute } from './booking/bookingApi'
@@ -40,14 +42,17 @@ if (
 consumeNativeHandoff()
 
 function RootApp() {
-  if (isNarinoPublicRoute()) {
-    return (
-      <Suspense fallback={null}>
-        <NarinoStore />
-      </Suspense>
-    )
-  }
-  if (isPublicShopRoute()) {
+  if (isPublicShopRoute() || isNarinoPublicRoute()) {
+    if (!PUBLIC_SHOP_ENABLED) {
+      return <PublicShopDisabled />
+    }
+    if (isNarinoPublicRoute()) {
+      return (
+        <Suspense fallback={null}>
+          <NarinoStore />
+        </Suspense>
+      )
+    }
     return <PublicShopApp />
   }
   if (isPublicBookingRoute()) {

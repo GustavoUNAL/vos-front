@@ -9,6 +9,7 @@ import {
   type PlatformShopOrder,
 } from '../../../api'
 import { useShopOrdersFeed } from '../../hooks/useShopOrdersFeed'
+import { PUBLIC_SHOP_ENABLED } from '../../../shop/publicShopEnabled'
 import { PosErrorBanner } from '../ui/PosErrorBanner'
 import { PosLoader } from '../ui/PosLoader'
 
@@ -76,15 +77,17 @@ export function ShopOrdersView({ baseUrl, onBack }: Props) {
           </p>
         </div>
         <div className="pos-topbar__actions">
-          <button
-            type="button"
-            className="pos-btn pos-btn--ghost"
-            onClick={() => {
-              window.open(`${window.location.origin}${window.location.pathname}#/tienda`, '_blank')
-            }}
-          >
-            Ver tienda
-          </button>
+          {PUBLIC_SHOP_ENABLED ? (
+            <button
+              type="button"
+              className="pos-btn pos-btn--ghost"
+              onClick={() => {
+                window.open(`${window.location.origin}${window.location.pathname}#/tienda`, '_blank')
+              }}
+            >
+              Ver tienda
+            </button>
+          ) : null}
           <button type="button" className="pos-btn pos-btn--ghost" onClick={handleRefresh}>
             Actualizar
           </button>
