@@ -2928,6 +2928,32 @@ html[data-theme='light'] .brand-mark__ia {
   border-color: var(--accent-border);
 }
 
+.inventory-expiry-input {
+  width: 9.4rem;
+  max-width: 100%;
+  padding: 0.32rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+}
+
+.inventory-expiry-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  outline-offset: 1px;
+  border-color: var(--accent-border);
+}
+
+.inventory-expiry-input--soon {
+  border-color: color-mix(in srgb, var(--warn, #c47b17) 70%, var(--border));
+}
+
+.inventory-expiry-input--expired {
+  border-color: color-mix(in srgb, #b42318 70%, var(--border));
+}
+
 .inventory-type-select {
   max-width: 8.75rem;
   padding: 0.32rem 0.45rem;
@@ -2951,6 +2977,16 @@ html[data-theme='light'] .brand-mark__ia {
 .inventory-table .inventory-th-name,
 .inventory-table .inventory-td-name {
   min-width: 11rem;
+}
+
+.inventory-table .inventory-th-qty,
+.inventory-table .inventory-td-qty {
+  width: 6.4rem;
+}
+
+.inventory-table .inventory-th-expiry,
+.inventory-table .inventory-td-expiry {
+  width: 10.2rem;
 }
 
 .inventory-table .inventory-td-name .table-link {
@@ -6648,7 +6684,8 @@ table.data-table {
 }
 
 table.data-table.inventory-table:not(.inventory-table--detail) {
-  min-width: 38rem;
+  min-width: 0;
+  width: 100%;
 }
 
 .data-table th,
@@ -6710,6 +6747,41 @@ table.data-table.inventory-table:not(.inventory-table--detail) {
     min-width: 0;
     width: 100%;
     table-layout: fixed;
+  }
+
+  table.data-table.inventory-table .inventory-col-unit,
+  table.data-table.inventory-table .inventory-col-type,
+  table.data-table.inventory-table .inventory-col-category,
+  table.data-table.inventory-table .inventory-col-alerts {
+    display: none;
+  }
+
+  table.data-table.inventory-table .inventory-th-name,
+  table.data-table.inventory-table .inventory-td-name {
+    width: 34%;
+    min-width: 0;
+  }
+
+  table.data-table.inventory-table .inventory-th-qty,
+  table.data-table.inventory-table .inventory-td-qty {
+    width: 4.6rem;
+  }
+
+  table.data-table.inventory-table .inventory-qty-input {
+    width: 100%;
+  }
+
+  table.data-table.inventory-table .inventory-th-expiry,
+  table.data-table.inventory-table .inventory-td-expiry {
+    width: 8.6rem;
+  }
+
+  table.data-table.inventory-table .inventory-expiry-input {
+    width: 100%;
+  }
+
+  table.data-table.inventory-table .inventory-td-name .table-link {
+    white-space: normal;
   }
 
   .data-table th,
@@ -13488,7 +13560,7 @@ html.app--chat-sheet-open body {
 
 .daily-purchase-line {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) 0.65fr 0.5fr 0.8fr 0.9fr auto;
+  grid-template-columns: minmax(0, 1.4fr) 0.55fr 0.45fr 0.7fr 0.75fr 0.95fr auto;
   gap: 0.35rem;
   align-items: center;
 }

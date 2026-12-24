@@ -19,6 +19,7 @@ type LineDraft = {
   unitCost: string
   lineTotal: string
   lineTotalManual: boolean
+  expiresAt: string
 }
 
 function newLineKey(): string {
@@ -35,6 +36,7 @@ function emptyLine(): LineDraft {
     unitCost: '',
     lineTotal: '',
     lineTotalManual: false,
+    expiresAt: '',
   }
 }
 
@@ -150,6 +152,7 @@ export function CreateDailyPurchaseModal({
         inventoryItemId: match.id,
         unit: match.unit || 'und',
         unitCost: match.unitCost != null ? String(match.unitCost) : '',
+        expiresAt: match.expiresAt?.slice(0, 10) ?? '',
       })
     },
     [inventory, updateLine],
@@ -182,6 +185,7 @@ export function CreateDailyPurchaseModal({
         purchaseUnitCostCOP,
       }
       if (row.inventoryItemId) payload.inventoryItemId = row.inventoryItemId
+      if (row.expiresAt.trim()) payload.expiresAt = row.expiresAt.trim()
       if (row.lineTotalManual || importe !== Math.round(quantityPurchased * purchaseUnitCostCOP)) {
         payload.lineTotalCOP = importe
       }
@@ -351,6 +355,7 @@ export function CreateDailyPurchaseModal({
                 <span>Unidad</span>
                 <span>Costo u.</span>
                 <span>Importe</span>
+                <span>Vence</span>
                 <span />
               </div>
               <datalist id="daily-purchase-inventory">
@@ -425,6 +430,15 @@ export function CreateDailyPurchaseModal({
                     }
                     placeholder={String(lineImporte({ ...row, lineTotalManual: false }))}
                     aria-label="Importe de línea COP"
+                  />
+                  <input
+                    className="input-cell"
+                    type="date"
+                    value={row.expiresAt}
+                    onChange={(e) =>
+                      updateLine(row.key, { expiresAt: e.target.value })
+                    }
+                    aria-label="Fecha de vencimiento"
                   />
                   {lines.length > 1 ? (
                     <button

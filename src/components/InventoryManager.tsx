@@ -23,7 +23,6 @@ import {
   type InventoryRow,
   type PurchaseLotRow,
 } from '../api'
-import { useNavigation } from '../NavigationContext'
 import { useMatchMedia } from '../hooks/useMatchMedia'
 import { useFirstName } from '../hooks/useSessionUser'
 import { namedCopy } from '../lib/userIdentity'
@@ -37,7 +36,7 @@ import { FloatingGearFab, FloatingGearFabDockAdd } from './FloatingGearFab'
 import { SectionSummaryDeck } from './SectionSummaryDeck'
 import { type SectionSummaryItem } from './SectionSummaryBar'
 
-const LIMIT = 50
+const LIMIT = 200
 
 function paginationDots(current: number, total: number): number[] {
   if (total <= 1) return []
@@ -64,6 +63,30 @@ function inventoryCategoryLabel(name: string | null | undefined): string {
 
 type AvailabilityFilter = '' | 'available' | 'depleted'
 type BehaviorFilter = '' | 'CONSUMABLE' | 'CAPITAL_ASSET'
+type ExpiryFilter = '' | 'expired' | 'soon'
+
+function bogotaToday(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+  }).format(new Date())
+}
+
+function addDays(day: string, days: number): string {
+  const base = new Date(`${day}T00:00:00.000Z`)
+  base.setUTCDate(base.getUTCDate() + days)
+  return base.toISOString().slice(0, 10)
+}
+
+function expiryTone(
+  expiresAt: string | null | undefined,
+): 'expired' | 'soon' | 'ok' | null {
+  const day = expiresAt?.slice(0, 10) ?? ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const today = bogotaToday()
+  if (day < today) return 'expired'
+  if (day <= addDays(today, 7)) return 'soon'
+  return 'ok'
+}
 
 function inventoryTypeLabel(behavior?: string | null): string {
   return behavior === 'CAPITAL_ASSET' ? 'Activo' : 'Insumo'
@@ -162,6 +185,7 @@ type Draft = {
   supplier: string
   lot: string
   minStock: string
+  expiresAt: string
   traceModifiedLocal: string
   behavior: 'CONSUMABLE' | 'CAPITAL_ASSET'
 }
@@ -176,6 +200,7 @@ function emptyDraft(cats: CategoryRef[]): Draft {
     supplier: '',
     lot: '',
     minStock: '',
+    expiresAt: '',
     traceModifiedLocal: '',
     behavior: 'CONSUMABLE',
   }
@@ -191,6 +216,7 @@ function rowToDraft(r: InventoryRow): Draft {
     supplier: r.supplier ?? '',
     lot: r.lot ?? '',
     minStock: r.minStock != null ? String(r.minStock) : '',
+    expiresAt: r.expiresAt?.slice(0, 10) ?? '',
     traceModifiedLocal: isoInstantToDatetimeLocalValue(r.traceModifiedAt),
     behavior: r.behavior === 'CAPITAL_ASSET' ? 'CAPITAL_ASSET' : 'CONSUMABLE',
   }
@@ -198,7 +224,6 @@ function rowToDraft(r: InventoryRow): Draft {
 
 export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   const first = useFirstName()
-  const { inventorySubtitle } = useNavigation()
   const isMobileFilters = useMatchMedia(MOBILE_FILTER_BREAKPOINT)
   const { rowClass, panelClass, runPanelRemove, flashSaved } = useEntityActionAnimation()
   const [categories, setCategories] = useState<CategoryRef[]>([])
@@ -216,9 +241,11 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   const [filterAvailability, setFilterAvailability] =
     useState<AvailabilityFilter>('')
   const [filterBehavior, setFilterBehavior] = useState<BehaviorFilter>('')
+  const [filterExpiry, setFilterExpiry] = useState<ExpiryFilter>('')
   const [nameFilter, setNameFilter] = useState('')
   const [nameFilterDebounced, setNameFilterDebounced] = useState('')
   const [qtyEdits, setQtyEdits] = useState<Record<string, string>>({})
+  const [expiryEdits, setExpiryEdits] = useState<Record<string, string>>({})
   const [rowSavingId, setRowSavingId] = useState<string | null>(null)
   const [showStats, setShowStats] = useState(false)
   const [lotFilter, setLotFilter] = useState('')
@@ -306,7 +333,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
 
   useEffect(() => {
     setPage(1)
-  }, [filterCategoryId, filterAvailability, filterBehavior, lotFilterDebounced, nameFilterDebounced])
+  }, [filterCategoryId, filterAvailability, filterBehavior, filterExpiry, lotFilterDebounced, nameFilterDebounced])
 
   const inventoryListQuery = useMemo(
     () => ({
@@ -322,6 +349,10 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
         filterBehavior === 'CONSUMABLE' || filterBehavior === 'CAPITAL_ASSET'
           ? filterBehavior
           : undefined,
+      expiry:
+        filterExpiry === 'expired' || filterExpiry === 'soon'
+          ? filterExpiry
+          : undefined,
     }),
     [
       filterCategoryId,
@@ -330,6 +361,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       showStats,
       nameFilterDebounced,
       filterBehavior,
+      filterExpiry,
     ],
   )
 
@@ -462,6 +494,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
           supplier: draft.supplier.trim() || undefined,
           lot: draft.lot.trim() || undefined,
           minStock,
+          expiresAt: draft.expiresAt.trim() || null,
           behavior: draft.behavior,
         })
       } else if (selectedId) {
@@ -474,6 +507,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
           supplier: draft.supplier.trim() || undefined,
           lot: draft.lot.trim() || undefined,
           minStock,
+          expiresAt: draft.expiresAt.trim() || null,
           behavior: draft.behavior,
           traceModifiedAt: datetimeLocalValueToIsoUtcOrNull(
             draft.traceModifiedLocal,
@@ -638,23 +672,30 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       filterAvailability !== '' ||
       filterBehavior !== '' ||
       nameFilter.trim() !== '' ||
+      filterExpiry !== '' ||
       showStats,
     [
       filterCategoryId,
       lotFilter,
       filterAvailability,
       filterBehavior,
+      filterExpiry,
       nameFilter,
       showStats,
     ],
   )
 
   const lotFilterInputRef = useRef<HTMLInputElement>(null)
+  const qtySaveTimers = useRef<Record<string, number>>({})
 
   const patchInventoryRow = useCallback(
     async (
       row: InventoryRow,
-      patch: { quantity?: number; behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET' },
+      patch: {
+        quantity?: number
+        behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
+        expiresAt?: string | null
+      },
     ) => {
       setRowSavingId(row.id)
       setListError(null)
@@ -667,11 +708,22 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                   ...item,
                   quantity: updated.quantity,
                   behavior: updated.behavior ?? patch.behavior ?? item.behavior,
+                  expiresAt:
+                    updated.expiresAt !== undefined
+                      ? updated.expiresAt
+                      : patch.expiresAt !== undefined
+                        ? patch.expiresAt
+                        : item.expiresAt,
                 }
               : item,
           ),
         )
         setQtyEdits((prev) => {
+          const next = { ...prev }
+          delete next[row.id]
+          return next
+        })
+        setExpiryEdits((prev) => {
           const next = { ...prev }
           delete next[row.id]
           return next
@@ -686,19 +738,47 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
     [baseUrl, flashSaved],
   )
 
+  const commitQuantity = useCallback(
+    (row: InventoryRow, rawValue: string) => {
+      const pending = qtySaveTimers.current[row.id]
+      if (pending) {
+        window.clearTimeout(pending)
+        delete qtySaveTimers.current[row.id]
+      }
+      const raw = rawValue.replace(',', '.').trim()
+      const n = parseFloat(raw)
+      if (!Number.isFinite(n) || n < 0) {
+        setQtyEdits((prev) => {
+          const next = { ...prev }
+          delete next[row.id]
+          return next
+        })
+        return
+      }
+      if (n === num(row.quantity)) {
+        setQtyEdits((prev) => {
+          const next = { ...prev }
+          delete next[row.id]
+          return next
+        })
+        return
+      }
+      void patchInventoryRow(row, { quantity: n })
+    },
+    [patchInventoryRow],
+  )
+
   return (
     <div className="products-layout">
       <div className="products-list-pane page-pane--floating-gear-dock">
         <div className="page-intro">
           <h2 className="page-title">Stock</h2>
             <p className="muted page-subtitle">
-              {inventorySubtitle
-                ? namedCopy(first, `{name}, ${inventorySubtitle}`, inventorySubtitle)
-                : namedCopy(
-                    first,
-                    '{name}, aquí puede consultar el stock por ítem y actualizar tipo y cantidad.',
-                    'Stock por ítem: puede cambiar tipo y cantidad en la tabla. Toque el nombre para ver el detalle.',
-                  )}
+              {namedCopy(
+                first,
+                '{name}, aquí puede consultar el stock por ítem y actualizar cantidad y fecha de vencimiento.',
+                'Stock por ítem: puede cambiar cantidad y fecha de vencimiento en la tabla. Toque el nombre para ver el detalle.',
+              )}
             </p>
         </div>
 
@@ -793,6 +873,21 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
               </select>
             </label>
             <label className="inventory-filter">
+              <span className="inventory-filter__label">Vence</span>
+              <select
+                className="inventory-filter__input"
+                value={filterExpiry}
+                onChange={(e) =>
+                  setFilterExpiry(e.target.value as ExpiryFilter)
+                }
+                aria-label="Filtrar por vencimiento"
+              >
+                <option value="">Todos</option>
+                <option value="soon">Por vencer</option>
+                <option value="expired">Vencidos</option>
+              </select>
+            </label>
+            <label className="inventory-filter">
               <span className="inventory-filter__label">Métricas</span>
               <select
                 className="inventory-filter__input"
@@ -814,6 +909,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                 setFilterAvailability('')
                 setLotFilter('')
                 setFilterBehavior('')
+                setFilterExpiry('')
                 setNameFilter('')
               }}
             >
@@ -928,32 +1024,30 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
               <thead>
                 <tr>
                   <th className="inventory-th-name">Ítem</th>
-                  <th>Tipo</th>
-                  <th>Categoría</th>
+                  <th className="num inventory-th-qty">Cantidad</th>
+                  <th className="inventory-col-unit">Unidad</th>
+                  <th className="inventory-th-expiry">Vence</th>
+                  <th className="inventory-col-status">Estado</th>
+                  <th className="inventory-col-alerts" aria-label="Alertas" />
+                  <th className="inventory-col-type">Tipo</th>
+                  <th className="inventory-col-category">Categoría</th>
                   {showStats ? (
                     <>
                       <th>Lote</th>
                       <th>Fecha compra</th>
                       <th>Compra en</th>
-                    </>
-                  ) : null}
-                  <th className="num">Cantidad</th>
-                  <th>Unidad</th>
-                  {showStats ? (
-                    <>
                       <th className="num">Costo u.</th>
                       <th className="num">Mín.</th>
                       <th className="inventory-th-mov">Movimientos</th>
                     </>
                   ) : null}
-                  <th>Estado</th>
-                  <th aria-label="Alertas" />
                 </tr>
               </thead>
               <tbody>
                 {list.map((r) => {
                   const low = lowStockIds.has(r.id)
                   const available = isAvailable(r.quantity)
+                  const expiry = expiryTone(r.expiresAt)
                   const lotCode = r.lot?.trim() ?? ''
                   const pl = inventoryResolvedPurchaseLot(r, lotByCode)
                   const lotTitle = inventoryLotDisplayLabel(r)
@@ -968,7 +1062,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                         r.id,
                         selectedId === r.id
                           ? 'row-active'
-                          : low
+                          : expiry === 'expired' || low
                             ? 'row-warn'
                             : '',
                       )}
@@ -982,7 +1076,81 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                           {r.name}
                         </button>
                       </td>
-                      <td>
+                      <td className="num inventory-td-qty">
+                        <input
+                          className="inventory-qty-input mono"
+                          inputMode="decimal"
+                          aria-label={`Cantidad de ${r.name}`}
+                          disabled={rowSavingId === r.id}
+                          value={qtyEdits[r.id] ?? String(r.quantity)}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            setQtyEdits((prev) => ({
+                              ...prev,
+                              [r.id]: value,
+                            }))
+                            const pending = qtySaveTimers.current[r.id]
+                            if (pending) window.clearTimeout(pending)
+                            qtySaveTimers.current[r.id] = window.setTimeout(() => {
+                              commitQuantity(r, value)
+                            }, 450)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            commitQuantity(r, e.currentTarget.value)
+                          }}
+                        />
+                      </td>
+                      <td className="inventory-col-unit">{r.unit}</td>
+                      <td className="inventory-td-expiry">
+                        <input
+                          className={`inventory-expiry-input${
+                            expiry === 'expired'
+                              ? ' inventory-expiry-input--expired'
+                              : expiry === 'soon'
+                                ? ' inventory-expiry-input--soon'
+                                : ''
+                          }`}
+                          type="date"
+                          aria-label={`Fecha de vencimiento de ${r.name}`}
+                          disabled={rowSavingId === r.id}
+                          value={expiryEdits[r.id] ?? r.expiresAt?.slice(0, 10) ?? ''}
+                          onChange={(e) => {
+                            const next = e.target.value.trim()
+                            setExpiryEdits((prev) => ({
+                              ...prev,
+                              [r.id]: next,
+                            }))
+                            const current = r.expiresAt?.slice(0, 10) ?? ''
+                            if (next === current) return
+                            void patchInventoryRow(r, {
+                              expiresAt: next || null,
+                            })
+                          }}
+                        />
+                      </td>
+                      <td className="inventory-col-status">
+                        {expiry === 'expired' ? (
+                          <span className="badge badge-warn">Vencido</span>
+                        ) : available ? (
+                          <span className="badge badge-ok">Disponible</span>
+                        ) : (
+                          <span className="badge badge-muted">En cero</span>
+                        )}
+                      </td>
+                      <td className="inventory-col-alerts">
+                        {expiry === 'soon' && (
+                          <span className="badge badge-warn">Por vencer</span>
+                        )}
+                        {low && (
+                          <span className="badge badge-warn">Bajo mín.</span>
+                        )}
+                      </td>
+                      <td className="inventory-col-type">
                         <select
                           className="inventory-type-select"
                           aria-label={`Tipo de ${r.name}`}
@@ -1005,7 +1173,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                           <option value="CAPITAL_ASSET">Activo</option>
                         </select>
                       </td>
-                      <td className="muted" title={r.category?.name}>
+                      <td className="muted inventory-col-category" title={r.category?.name}>
                         {inventoryCategoryLabel(r.category?.name)}
                       </td>
                       {showStats ? (
@@ -1038,49 +1206,6 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                       <td className="muted">
                         {whereBought || '—'}
                       </td>
-                        </>
-                      ) : null}
-                      <td className="num">
-                        <input
-                          className="inventory-qty-input mono"
-                          inputMode="decimal"
-                          aria-label={`Cantidad de ${r.name}`}
-                          disabled={rowSavingId === r.id}
-                          value={qtyEdits[r.id] ?? String(r.quantity)}
-                          onChange={(e) =>
-                            setQtyEdits((prev) => ({
-                              ...prev,
-                              [r.id]: e.target.value,
-                            }))
-                          }
-                          onBlur={() => {
-                            const raw = (qtyEdits[r.id] ?? String(r.quantity))
-                              .replace(',', '.')
-                              .trim()
-                            const n = parseFloat(raw)
-                            if (!Number.isFinite(n) || n < 0) {
-                              setQtyEdits((prev) => {
-                                const next = { ...prev }
-                                delete next[r.id]
-                                return next
-                              })
-                              return
-                            }
-                            if (n === num(r.quantity)) {
-                              setQtyEdits((prev) => {
-                                const next = { ...prev }
-                                delete next[r.id]
-                                return next
-                              })
-                              return
-                            }
-                            void patchInventoryRow(r, { quantity: n })
-                          }}
-                        />
-                      </td>
-                      <td>{r.unit}</td>
-                      {showStats ? (
-                        <>
                       <td className="num mono">{formatCOP(r.unitCost)}</td>
                       <td className="num mono">
                         {r.minStock != null ? String(r.minStock) : '—'}
@@ -1090,18 +1215,6 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                       </td>
                         </>
                       ) : null}
-                      <td>
-                        {available ? (
-                          <span className="badge badge-ok">Disponible</span>
-                        ) : (
-                          <span className="badge badge-muted">Consumido</span>
-                        )}
-                      </td>
-                      <td>
-                        {low && (
-                          <span className="badge badge-warn">Bajo mín.</span>
-                        )}
-                      </td>
                     </tr>
                   )
                 })}
@@ -1292,6 +1405,17 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                   para enlazar el inventario.
                 </p>
               )}
+
+            <label className="field">
+              <span>Fecha de vencimiento</span>
+              <input
+                type="date"
+                value={draft.expiresAt}
+                onChange={(e) =>
+                  setDraft({ ...draft, expiresAt: e.target.value })
+                }
+              />
+            </label>
 
             <label className="field">
               <span>Stock mínimo (alerta)</span>

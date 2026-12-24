@@ -1742,6 +1742,7 @@ export type CreatePurchaseLotLinePayload = {
   categoryId?: string | null
   lineComment?: string | null
   inventoryItemId?: string | null
+  expiresAt?: string | null
 }
 
 export type CreatePurchaseLotPayload = {
@@ -1829,6 +1830,7 @@ export type InventoryRow = {
   supplier?: string | null
   lot?: string | null
   minStock?: string | number | null
+  expiresAt?: string | null
   behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
   category: { id: string; name: string; type: string }
   /**
@@ -1862,6 +1864,7 @@ export type CreateInventoryPayload = {
   supplier?: string
   lot?: string
   minStock?: number
+  expiresAt?: string | null
   behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
 }
 
@@ -1990,6 +1993,7 @@ export async function fetchInventoryItems(
     /** Filtro por código de lote (coincidencia según backend). */
     lot?: string
     behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
+    expiry?: 'expired' | 'soon'
     signal?: AbortSignal
   },
 ): Promise<InventoryListResponse> {
@@ -2006,6 +2010,9 @@ export async function fetchInventoryItems(
   if (opts.lot?.trim()) q.set('lot', opts.lot.trim())
   if (opts.behavior === 'CONSUMABLE' || opts.behavior === 'CAPITAL_ASSET') {
     q.set('behavior', opts.behavior)
+  }
+  if (opts.expiry === 'expired' || opts.expiry === 'soon') {
+    q.set('expiry', opts.expiry)
   }
   const res = await apiFetch(`${base}/inventory?${q}`, { signal: opts.signal })
   if (!res.ok) throw new Error(await parseJsonError(res))
