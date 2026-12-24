@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Receipt } from 'lucide-react'
+import { Receipt } from 'lucide-react'
 import type { CategoryRef, ProductRow } from '../../../api'
 import { formatCOP, parseMoney } from '../../lib/money'
 import { isPosExtraChargeLine, isPosExtraChargeProduct } from '../../lib/extraCharge'
 import { isPosOpenProduct } from '../../lib/openProduct'
-import {
-  filterProductsForPos,
-  pinPosFeaturedCombos,
-  sortProductsForPos,
-} from '../../lib/productSearch'
 import type { OrderLine } from '../../types'
 import { PosMiniCartPicker } from './PosMiniCartPicker'
 import { PosOrderExtraChargeModal } from './PosOrderExtraChargeModal'
@@ -28,7 +23,9 @@ type Props = {
   catalogLoading?: boolean
   extraChargeBusy?: boolean
   extraChargeError?: string | null
+  paymentBusy?: boolean
   onPickerActiveChange?: (active: boolean) => void
+  onOpenPayment?: () => void
   onAdd: (product: ProductPick) => void
   onAddExtraCharge: (payload: {
     amountCOP: number
@@ -51,7 +48,9 @@ export function PosOrderProductsSection({
   catalogLoading,
   extraChargeBusy = false,
   extraChargeError = null,
+  paymentBusy = false,
   onPickerActiveChange,
+  onOpenPayment,
   onAdd,
   onAddExtraCharge,
   onQty,
@@ -60,7 +59,7 @@ export function PosOrderProductsSection({
   onRemove,
 }: Props) {
   const isEmpty = lines.length === 0
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const [catalogOpen, setCatalogOpen] = useState(true)
   const [extraOpen, setExtraOpen] = useState(false)
   const [notesLineId, setNotesLineId] = useState<string | null>(null)
   const [notesDraft, setNotesDraft] = useState('')
@@ -93,44 +92,28 @@ export function PosOrderProductsSection({
     closeNotesModal()
   }
 
-  useEffect(() => {
-    onPickerActiveChange?.(pickerOpen)
-  }, [pickerOpen, onPickerActiveChange])
+  const showCatalog = catalogOpen || isEmpty
 
   useEffect(() => {
-    if (!pickerOpen) return
+    if (isEmpty) setCatalogOpen(true)
+  }, [isEmpty])
+
+  useEffect(() => {
+    onPickerActiveChange?.(showCatalog)
+  }, [showCatalog, onPickerActiveChange])
+
+  useEffect(() => {
+    if (!showCatalog) return
     const isPhone = window.matchMedia('(max-width: 720px)').matches
     if (isPhone) return
     const t = window.setTimeout(() => searchRef.current?.focus(), 30)
     return () => window.clearTimeout(t)
-  }, [pickerOpen])
+  }, [showCatalog])
 
   const lineCount = useMemo(
     () => lines.reduce((sum, l) => sum + l.quantity, 0),
     [lines],
   )
-
-  const topSellers = useMemo(() => {
-    const active = filterProductsForPos(catalogProducts, {
-      activeCategoryId: null,
-      search: '',
-    })
-    const activeById = new Map(active.map((product) => [product.id, product]))
-    const ranked = topProductIds
-      .map((id) => activeById.get(id))
-      .filter((product): product is ProductRow => Boolean(product))
-    const rest =
-      ranked.length > 0
-        ? ranked
-        : sortProductsForPos(active, {
-            search: '',
-            salesUnitsByProductId: unitsSoldByProductId,
-          })
-    return pinPosFeaturedCombos(rest, active).slice(0, 12)
-  }, [catalogProducts, topProductIds, unitsSoldByProductId])
-
-  const openPicker = () => setPickerOpen(true)
-  const closePicker = () => setPickerOpen(false)
 
   const handleConfirmExtra = async (payload: {
     amountCOP: number
@@ -159,48 +142,16 @@ export function PosOrderProductsSection({
 
   return (
     <div
-      className={`pos-order-products${isEmpty ? ' pos-order-products--empty' : ''}`}
+      className={`pos-order-products${showCatalog ? ' pos-order-products--empty' : ''}`}
     >
-      {!pickerOpen ? (
+      {!showCatalog ? (
         <div className="pos-order-products__head">
-          <h2 className="pos-order-lines__title">
-            {isEmpty ? 'Más vendidos' : 'Productos del pedido'}
-          </h2>
-          {!isEmpty ? (
-            <span className="pos-order-products__count muted small">
-              {lineCount} {lineCount === 1 ? 'unidad' : 'unidades'}
-            </span>
-          ) : topSellers.length > 0 ? (
-            <span className="pos-order-products__count muted small">Toque para agregar</span>
-          ) : null}
+          <h2 className="pos-order-lines__title">Productos del pedido</h2>
+          <span className="pos-order-products__count muted small">
+            {lineCount} {lineCount === 1 ? 'unidad' : 'unidades'}
+          </span>
         </div>
       ) : null}
-
-      {pickerOpen && pickerHost
-        ? createPortal(
-            <div
-              className="pos-product-picker-overlay"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Agregar productos"
-            >
-              <PosMiniCartPicker
-                products={catalogProducts}
-                categories={categories}
-                lines={lines}
-                totalCOP={totalCOP}
-                topProductIds={topProductIds}
-                unitsSoldByProductId={unitsSoldByProductId}
-                highlightId={highlightId}
-                searchInputRef={searchRef}
-                onAdd={onAdd}
-                onQty={onQty}
-                onClose={closePicker}
-              />
-            </div>,
-            pickerHost,
-          )
-        : null}
 
       {extraOpen
         ? createPortal(
@@ -217,59 +168,33 @@ export function PosOrderProductsSection({
           )
         : null}
 
-      {isEmpty ? (
+      {showCatalog ? (
         <>
-          {topSellers.length > 0 ? (
-            <ul className="pos-order-quick" aria-label="Productos más vendidos">
-              {topSellers.map((product, index) => (
-                <li key={product.id}>
-                  <button
-                    type="button"
-                    className={`pos-order-quick__item${highlightId === product.id ? ' pos-order-quick__item--flash' : ''}`}
-                    onClick={() =>
-                      onAdd({
-                        id: product.id,
-                        name: product.name,
-                        price: parseMoney(product.price),
-                      })
-                    }
-                  >
-                    {index < 3 ? (
-                      <span className="pos-order-quick__rank" aria-hidden>
-                        {index + 1}
-                      </span>
-                    ) : null}
-                    <span className="pos-order-quick__text">
-                      <span className="pos-order-quick__name">{product.name}</span>
-                      <span className="pos-order-quick__price mono">
-                        {formatCOP(parseMoney(product.price))}
-                      </span>
-                    </span>
-                    <span className="pos-order-quick__add" aria-hidden>
-                      <Plus strokeWidth={2.5} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : catalogLoading ? (
+          {catalogLoading && catalogProducts.length === 0 ? (
             <p className="pos-order-quick__hint muted small">Cargando carta…</p>
           ) : (
-            <p className="pos-order-quick__hint muted small">
-              Aún no hay ventas para armar este listado. Use el botón para ver toda la carta.
-            </p>
+            <PosMiniCartPicker
+              products={catalogProducts}
+              categories={categories}
+              lines={lines}
+              totalCOP={totalCOP}
+              topProductIds={topProductIds}
+              unitsSoldByProductId={unitsSoldByProductId}
+              highlightId={highlightId}
+              searchInputRef={searchRef}
+              embedded
+              paymentBusy={paymentBusy}
+              onAdd={onAdd}
+              onQty={onQty}
+              onReview={() => setCatalogOpen(false)}
+              onPay={() => onOpenPayment?.()}
+            />
           )}
-          <div className="pos-order-products__empty-state">
-            <button
-              type="button"
-              className="pos-btn pos-btn--primary pos-btn--block pos-order-products__add-btn"
-              disabled={catalogLoading}
-              onClick={openPicker}
-            >
-              {catalogLoading ? 'Cargando carta…' : '+ Ver toda la carta'}
-            </button>
-            {extraChargeActions}
-          </div>
+          {isEmpty ? (
+            <div className="pos-order-products__empty-state">
+              {extraChargeActions}
+            </div>
+          ) : null}
         </>
       ) : (
         <>
@@ -298,6 +223,9 @@ export function PosOrderProductsSection({
                             <span className="pos-order-lines__extra-badge">Cargo</span>
                           ) : null}
                           {line.productName}
+                        </span>
+                        <span className="pos-order-lines__unit muted small">
+                          {formatCOP(line.unitPrice)} c/u
                         </span>
                         {line.notes && !isExtra ? (
                           <button
@@ -391,9 +319,9 @@ export function PosOrderProductsSection({
             <button
               type="button"
               className="pos-order-products__more-toggle"
-              onClick={openPicker}
+              onClick={() => setCatalogOpen(true)}
             >
-              + Agregar más productos
+              + Seguir agregando
             </button>
             {extraChargeActions}
           </div>

@@ -44,6 +44,9 @@ export function productSearchScore(
 
   const name = normalizeText(product.name)
   const sku = normalizeText(product.sku ?? '')
+  const category = normalizeText(
+    (product.category?.name ?? '').replace(/^inventory::/i, ''),
+  )
   const tokens = query.split(/\s+/).filter(Boolean)
 
   if (name === query) return { match: true, score: 100 }
@@ -52,10 +55,24 @@ export function productSearchScore(
   if (sku && sku.startsWith(query)) return { match: true, score: 80 }
   if (name.includes(query)) return { match: true, score: 70 }
   if (sku && sku.includes(query)) return { match: true, score: 65 }
+  const categoryWords = category.split(/\s+/).filter(Boolean)
+  const categoryExact =
+    Boolean(category) &&
+    (category === query || categoryWords.includes(query))
+  const categoryLoose =
+    Boolean(category) && query.length >= 6 && category.includes(query)
+  if (categoryExact) return { match: true, score: 50 }
+  if (categoryLoose) return { match: true, score: 40 }
 
   if (
     tokens.length > 0 &&
-    tokens.every((token) => name.includes(token) || sku.includes(token))
+    tokens.every(
+      (token) =>
+        name.includes(token) ||
+        sku.includes(token) ||
+        categoryWords.includes(token) ||
+        (token.length >= 6 && category.includes(token)),
+    )
   ) {
     const starts = tokens.filter((token) => name.startsWith(token)).length
     return { match: true, score: 55 + starts * 5 + tokens.length }
@@ -95,12 +112,13 @@ export function filterProductsForPos(
   },
 ): ProductRow[] {
   const { activeCategoryId, search } = opts
+  const query = search.trim()
   return products.filter((p) => {
-    if (!p.active) return false
-    if (activeCategoryId && p.categoryId !== activeCategoryId) return false
-    if (search.trim()) {
-      return productSearchScore(p, search).match
+    if (p.active === false) return false
+    if (query) {
+      return productSearchScore(p, query).match
     }
+    if (activeCategoryId && p.categoryId !== activeCategoryId) return false
     return true
   })
 }

@@ -72,15 +72,20 @@ export function PosOrderComanda({
 }: Props) {
   const refCode = formatPosOrderCode(order)
   const isEmpty = order.lines.length === 0
-  const [pickerActive, setPickerActive] = useState(false)
+  const [catalogActive, setCatalogActive] = useState(true)
 
   return (
     <article
-      className={`pos-order-comanda${isEmpty ? ' pos-order-comanda--building' : ''}${pickerActive ? ' pos-order-comanda--picking' : ''}`}
+      className={`pos-order-comanda${catalogActive ? ' pos-order-comanda--building' : ''}`}
       aria-label="Comanda del pedido"
     >
       <header className="pos-order-comanda__top">
-        <h2 className="pos-order-comanda__table-name">{tableName}</h2>
+        <div className="pos-order-comanda__title-row">
+          <h2 className="pos-order-comanda__table-name">{tableName}</h2>
+          <time className="pos-order-comanda__time" dateTime={order.openedAt}>
+            {formatOrderTime(order.openedAt)}
+          </time>
+        </div>
         <label className="pos-order-comanda__client-field">
           <span className="pos-order-comanda__client-label">Cliente</span>
           <input
@@ -91,18 +96,13 @@ export function PosOrderComanda({
             aria-label="Nombre del cliente"
           />
         </label>
-        <div className="pos-order-comanda__meta-row">
-          <span className="pos-order-comanda__ref mono" title="Referencia del pedido">
-            {refCode}
-          </span>
-          <time className="pos-order-comanda__time" dateTime={order.openedAt}>
-            {formatOrderTime(order.openedAt)}
-          </time>
-        </div>
+        <span className="pos-order-comanda__ref mono" title="Referencia del pedido">
+          {refCode}
+        </span>
       </header>
 
       <div
-        className={`pos-order-comanda__body${pickerActive ? ' pos-order-comanda__body--picking' : ''}`}
+        className={`pos-order-comanda__body${catalogActive ? ' pos-order-comanda__body--picking' : ''}`}
       >
         <PosOrderProductsSection
           lines={order.lines}
@@ -115,7 +115,9 @@ export function PosOrderComanda({
           catalogLoading={catalogLoading}
           extraChargeBusy={extraChargeBusy}
           extraChargeError={extraChargeError}
-          onPickerActiveChange={setPickerActive}
+          paymentBusy={paymentBusy}
+          onPickerActiveChange={setCatalogActive}
+          onOpenPayment={onOpenPayment}
           onAdd={onAddProduct}
           onAddExtraCharge={onAddExtraCharge}
           onQty={onQty}
@@ -125,37 +127,35 @@ export function PosOrderComanda({
         />
       </div>
 
-      <footer className="pos-order-comanda__footer">
-        {!isEmpty && !pickerActive ? (
-          <>
-            <div className="pos-order-comanda__totals">
-              <div className="pos-order-comanda__total-row pos-order-comanda__total-row--muted">
-                <span>Subtotal</span>
-                <PosMoney value={grossTotalCOP} />
-              </div>
-              <div
-                className={`pos-order-comanda__total-row pos-order-comanda__total-row--discount${discountCOP <= 0 ? ' pos-order-comanda__total-row--zero' : ''}`}
-              >
-                <span>Descuento</span>
-                <PosMoney value={-discountCOP} className="pos-order-comanda__discount" />
-              </div>
-              <div className="pos-order-comanda__total-row">
-                <span>Total</span>
-                <PosMoney value={totalCOP} className="pos-totals__total" />
-              </div>
+      {!isEmpty && !catalogActive ? (
+        <footer className="pos-order-comanda__footer">
+          <div className="pos-order-comanda__totals">
+            <div className="pos-order-comanda__total-row pos-order-comanda__total-row--muted">
+              <span>Subtotal</span>
+              <PosMoney value={grossTotalCOP} />
             </div>
-
-            <button
-              type="button"
-              className="pos-btn pos-btn--primary pos-btn--block pos-btn--xl"
-              disabled={paymentBusy}
-              onClick={onOpenPayment}
+            <div
+              className={`pos-order-comanda__total-row pos-order-comanda__total-row--discount${discountCOP <= 0 ? ' pos-order-comanda__total-row--zero' : ''}`}
             >
-              Cobrar
-            </button>
-          </>
-        ) : null}
-      </footer>
+              <span>Descuento</span>
+              <PosMoney value={-discountCOP} className="pos-order-comanda__discount" />
+            </div>
+            <div className="pos-order-comanda__total-row">
+              <span>Total</span>
+              <PosMoney value={totalCOP} className="pos-totals__total" />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="pos-btn pos-btn--primary pos-btn--block pos-btn--xl"
+            disabled={paymentBusy}
+            onClick={onOpenPayment}
+          >
+            Cobrar
+          </button>
+        </footer>
+      ) : null}
     </article>
   )
 }

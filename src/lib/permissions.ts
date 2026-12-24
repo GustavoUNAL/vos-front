@@ -43,6 +43,7 @@ export const VIEW_MODULE: Record<string, string | null> = {
   purchases: 'purchases',
   staff: 'staff',
   analytics: 'finance',
+  metas: 'finance',
   tasks: 'tasks',
   projects: 'projects',
   costs: null,
@@ -101,6 +102,9 @@ export function canAccessView(
   }
   if (view === 'analytics') {
     return hasCompanyModule(user, 'finance') && hasPermission(user, 'finance.view')
+  }
+  if (view === 'metas') {
+    return canViewFinancialPlan(user)
   }
   if (view === 'tasks') {
     return canViewTasks(user)
@@ -233,6 +237,15 @@ export function canViewFinance(user: AuthUser | null | undefined): boolean {
   return (
     hasCompanyModule(user, 'finance') && hasPermission(user, 'finance.view')
   )
+}
+
+/** Plan financiero: dueños y administración. Operadores no lo ven. */
+export function canViewFinancialPlan(user: AuthUser | null | undefined): boolean {
+  if (!user) return false
+  if (!hasCompanyModule(user, 'finance')) return false
+  if (user.isPlatformAdmin) return true
+  const role = (user.role ?? '').trim().toLowerCase()
+  return role === 'owner' || role === 'admin'
 }
 
 export function canViewInventory(user: AuthUser | null | undefined): boolean {

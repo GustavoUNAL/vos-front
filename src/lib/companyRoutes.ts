@@ -15,6 +15,7 @@ export type AppView =
   | 'projects'
   | 'staff'
   | 'analytics'
+  | 'metas'
   | 'cash-close'
   | 'costs'
   | 'gastos'
@@ -54,6 +55,7 @@ const VIEW_KEYS = new Set<string>([
   'projects',
   'staff',
   'analytics',
+  'metas',
   'cash-close',
   'costs',
   'gastos',

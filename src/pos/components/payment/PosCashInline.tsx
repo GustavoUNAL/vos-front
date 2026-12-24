@@ -42,7 +42,7 @@ export function PosCashInline({ amountDueCOP, tenderedCOP, onTenderedChange }: P
       </div>
 
       <label className="pos-cash-inline__field">
-        <span className="sr-only">Con cuánto paga</span>
+        <span className="pos-cash-inline__label">Con cuánto paga</span>
         <input
           type="number"
           className="pos-input pos-input--compact"

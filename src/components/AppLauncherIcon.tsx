@@ -13,6 +13,7 @@ export type LauncherIconView =
   | 'projects'
   | 'staff'
   | 'analytics'
+  | 'metas'
   | 'costs'
   | 'gastos'
   | 'explorer'
@@ -207,6 +208,7 @@ export function AppLauncherIcon({
         </svg>
       )
     case 'analytics':
+    case 'metas':
     case 'costs':
       return (
         <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>

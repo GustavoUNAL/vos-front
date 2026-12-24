@@ -26,6 +26,7 @@ export const PLATFORM_VIEWS = [
   'projects',
   'staff',
   'analytics',
+  'metas',
   'patients',
   'agenda',
   'ingresos',
@@ -61,6 +62,7 @@ export function isPlatformView(v: string | null | undefined): v is PlatformView 
     v === 'projects' ||
     v === 'staff' ||
     v === 'analytics' ||
+    v === 'metas' ||
     v === 'patients' ||
     v === 'agenda' ||
     v === 'ingresos' ||

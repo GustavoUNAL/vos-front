@@ -58,6 +58,11 @@ export function TableCard({
     <article
       className={`pos-table-card ${STATUS_CLASS[table.status]}`}
       aria-label={`${table.name}, ${TABLE_STATUS_LABEL[table.status]}`}
+      onClick={() => {
+        if (busy) return
+        if (canOpen) onOpen()
+        else if (hasAccount) onEnter()
+      }}
     >
       <header className="pos-table-card__head">
         <span className="pos-table-card__number">{table.number}</span>
@@ -82,7 +87,10 @@ export function TableCard({
       </header>
 
       {editingName ? (
-        <div className="pos-table-card__name-edit">
+        <div
+          className="pos-table-card__name-edit"
+          onClick={(e) => e.stopPropagation()}
+        >
           <input
             ref={inputRef}
             className="pos-input pos-table-card__name-input"
@@ -106,7 +114,10 @@ export function TableCard({
           className="pos-table-card__name-btn"
           disabled={busy}
           title="Toque para cambiar el nombre"
-          onClick={() => setEditingName(true)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setEditingName(true)
+          }}
         >
           {table.name}
         </button>
@@ -118,19 +129,19 @@ export function TableCard({
             .filter(Boolean)
             .join(' · ') || '\u00A0'}
         </p>
-        <div
-          className={`pos-table-card__meta${hasAccount ? '' : ' pos-table-card__meta--empty'}`}
-          aria-hidden={!hasAccount}
-        >
-          <span className="pos-table-card__total">
-            {hasAccount ? formatCOP(table.totalCOP) : '—'}
-          </span>
-          <span className="pos-table-card__time muted">
-            {hasAccount ? formatElapsedSince(table.openedAt) : '—'}
-          </span>
-        </div>
+        {hasAccount ? (
+          <div className="pos-table-card__meta">
+            <span className="pos-table-card__total">{formatCOP(table.totalCOP)}</span>
+            <span className="pos-table-card__time muted">
+              {formatElapsedSince(table.openedAt)}
+            </span>
+          </div>
+        ) : null}
       </div>
-      <div className="pos-table-card__actions">
+      <div
+        className="pos-table-card__actions"
+        onClick={(e) => e.stopPropagation()}
+      >
         {canOpen ? (
           <>
             <div className="pos-table-card__action-slot">
@@ -140,7 +151,7 @@ export function TableCard({
                 disabled={busy}
                 onClick={onOpen}
               >
-                Abrir cuenta
+                Abrir
               </button>
             </div>
             <div

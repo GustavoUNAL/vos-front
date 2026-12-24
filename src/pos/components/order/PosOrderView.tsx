@@ -193,7 +193,11 @@ export function PosOrderView({ baseUrl }: Props) {
     {
       '/': () => {
         window.requestAnimationFrame(() => {
-          document.querySelector<HTMLInputElement>('.pos-order-cart .pos-input--search')?.focus()
+          document
+            .querySelector<HTMLInputElement>(
+              '.pos-mini-cart__search-input, .pos-order-cart .pos-input--search',
+            )
+            ?.focus()
         })
       },
       'mod+enter': () => {

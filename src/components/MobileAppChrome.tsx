@@ -35,6 +35,7 @@ export type MobileChromeView =
   | 'purchases'
   | 'staff'
   | 'analytics'
+  | 'metas'
   | 'tasks'
   | 'projects'
   | 'costs'
@@ -65,6 +66,7 @@ const SCREEN_TITLE: Record<MobileChromeView, string> = {
   purchases: 'Compras',
   staff: 'Personal',
   analytics: 'Finanzas',
+  metas: 'Plan financiero',
   tasks: 'Tareas',
   projects: 'Proyectos',
   costs: 'Costos',
@@ -112,6 +114,7 @@ const PLATFORM_SHEET_LINKS: SheetLink[] = [
   { view: 'services', label: 'Servicios', icon: 'booking' },
   { view: 'settings', label: 'Enlace público', icon: 'booking' },
   { view: 'analytics', label: 'Finanzas', icon: 'analytics' },
+  { view: 'metas', label: 'Plan financiero', icon: 'analytics' },
   { view: 'assistant', label: 'VOS IA', icon: 'assistant' },
 ]
 

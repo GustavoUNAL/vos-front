@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { PAYMENT_METHOD_LABEL, PAYMENT_METHOD_HINT } from '../../constants'
 import { hasTransferReceipt } from '../../lib/transferReceipt'
 import type { PaymentMethod } from '../../types'
@@ -38,6 +39,12 @@ export function PosOrderPaymentPicker({
   const isTransfer = paymentMethod === 'transfer'
   const isCash = paymentMethod === 'cash'
   const hasReceipt = hasTransferReceipt(transferReceiptDataUrl)
+  const cashRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isCash) return
+    cashRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [isCash])
 
   const handleMethodClick = (method: PaymentMethod) => {
     onPaymentMethod(method)
@@ -76,11 +83,13 @@ export function PosOrderPaymentPicker({
       </div>
 
       {isCash ? (
-        <PosCashInline
-          amountDueCOP={amountDueCOP}
-          tenderedCOP={cashTenderedCOP}
-          onTenderedChange={onCashTenderedChange}
-        />
+        <div ref={cashRef}>
+          <PosCashInline
+            amountDueCOP={amountDueCOP}
+            tenderedCOP={cashTenderedCOP}
+            onTenderedChange={onCashTenderedChange}
+          />
+        </div>
       ) : null}
 
       {isTransfer && embedTransfer && orderCode && onTransferReceipt ? (

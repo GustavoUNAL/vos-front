@@ -14568,6 +14568,101 @@ html.app--chat-sheet-open body {
   margin-bottom: 0.35rem;
 }
 
+.break-even__toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.break-even__toc button {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.break-even__kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.break-even__summary h2,
+.break-even__card h2 {
+  margin: 0 0 0.5rem;
+}
+
+.break-even__summary,
+.break-even__card,
+.break-even__optimize {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius-md, 0.65rem);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--surface-1, rgba(255, 255, 255, 0.03));
+}
+
+.break-even__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.break-even__card-head h2,
+.break-even__optimize h3 {
+  margin: 0 0 0.25rem;
+}
+
+.break-even__targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.break-even__targets span {
+  white-space: normal;
+}
+
+.break-even__targets span,
+.break-even__targets small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.break-even__targets strong {
+  display: block;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.break-even__notes,
+.break-even__optimize ul,
+.break-even__summary ul {
+  margin: 0.75rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.break-even .finance-analytics__kpi strong small {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.break-even .finance-analytics__kpi strong {
+  display: block;
+  line-height: 1.2;
+}
+
 .finance-analytics__kpi strong {
   display: block;
   font-size: 1.15rem;

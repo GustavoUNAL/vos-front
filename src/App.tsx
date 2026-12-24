@@ -34,9 +34,10 @@ import { ProductsManager } from './components/ProductsManager'
 import { ShopAdminView } from './components/ShopAdminView'
 import { StaffManager } from './components/StaffManager'
 import { FinanceAnalyticsView } from './components/FinanceAnalyticsView'
+import { BreakEvenView } from './components/BreakEvenView'
 import { TasksView } from './components/TasksView'
 import { ProjectsHistoryView } from './components/ProjectsHistoryView'
-import { canAccessView, canViewFinance, canViewProjects, canViewTasks, hasBookingModule, isHealthClinicCompany } from './lib/permissions'
+import { canAccessView, canViewFinance, canViewFinancialPlan, canViewProjects, canViewTasks, hasBookingModule, isHealthClinicCompany } from './lib/permissions'
 import { DentalClinicApp } from './dental/DentalClinicApp'
 import { isDentalView, type DentalView } from './dental/dentalNav'
 import { BookingApp } from './booking/BookingApp'
@@ -855,6 +856,9 @@ export default function App() {
           )}
           {PLATFORM_MODE && view === 'analytics' && canViewFinance(user) && !personalLife && (
             <FinanceAnalyticsView baseUrl={baseUrl} />
+          )}
+          {PLATFORM_MODE && view === 'metas' && canViewFinancialPlan(user) && !personalLife && (
+            <BreakEvenView baseUrl={baseUrl} />
           )}
           {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && personalLife && (
             <PersonalMoneyView baseUrl={baseUrl} />

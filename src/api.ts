@@ -4131,6 +4131,81 @@ export async function fetchFinancialAnalytics(
   return res.json() as Promise<FinancialAnalyticsOverview>
 }
 
+export type BreakEvenCostLine = {
+  name: string
+  quantity: number | null
+  unit: string
+  lineTotalCOP: number
+}
+
+export type BreakEvenProductPlan = {
+  kind: 'perro' | 'hervido'
+  productId: string
+  productName: string
+  salePriceCOP: number
+  recipeId: string | null
+  materialsCOP: number
+  servicesCOP: number
+  laborInRecipeCOP: number
+  productionCOP: number
+  variableCOP: number
+  contributionCOP: number
+  soldThisMonth: number
+  soldLastMonth: number
+  breakEvenMonth: number
+  breakEvenDay: number
+  profitMonth: number
+  profitDay: number
+  optimization: {
+    productionCOP: number
+    variableCOP: number
+    contributionCOP: number
+    breakEvenMonth: number
+    profitMonth: number
+    notes: string[]
+  } | null
+  lines: BreakEvenCostLine[]
+  assumptions: string[]
+}
+
+export type BreakEvenPlan = {
+  asOf: string
+  monthKey: string
+  basisMonth: string
+  excludeRent: boolean
+  excludeAdmin: boolean
+  assumptions: {
+    shiftHours: number
+    hourlyRateCOP: number
+    openDays: number
+    laborSource: 'turnos' | 'estimado'
+    kwhCOP: number
+    profitRate: number
+  }
+  costs: {
+    laborCOP: number
+    estimatedLaborCOP: number
+    recordedLaborCOP: number
+    aguaCOP: number
+    energiaCOP: number
+    internetCOP: number
+    otherCOP: number
+    utilitiesCOP: number
+    fixedCOP: number
+    profitTargetCOP: number
+    missingEnergy: boolean
+    utilitySources: string[]
+  }
+  currentSaleDays: number
+  products: BreakEvenProductPlan[]
+}
+
+export async function fetchBreakEvenPlan(base: string): Promise<BreakEvenPlan> {
+  const res = await apiFetch(`${base}/analytics/break-even`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<BreakEvenPlan>
+}
+
 export type MonthUtilitiesSnapshot = {
   expenseMonth: string
   aguaCOP: number
