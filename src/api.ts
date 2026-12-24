@@ -1831,6 +1831,10 @@ export type InventoryRow = {
   lot?: string | null
   minStock?: string | number | null
   expiresAt?: string | null
+  shelfLifeDays?: number | null
+  bottleMl?: number | null
+  bottleCount?: number | null
+  liquorFamily?: string | null
   behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
   category: { id: string; name: string; type: string }
   /**
@@ -1865,6 +1869,8 @@ export type CreateInventoryPayload = {
   lot?: string
   minStock?: number
   expiresAt?: string | null
+  shelfLifeDays?: number | null
+  bottleMl?: number
   behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
 }
 
@@ -1873,6 +1879,7 @@ export type UpdateInventoryPayload = Partial<CreateInventoryPayload> & {
   traceModifiedAt?: string | null
   /** ISO UTC; `null` explícito borra la marca de consumo en PATCH. */
   consumedAt?: string | null
+  asBottles?: boolean
 }
 
 export type PatchPurchaseLotPurchaseLinePayload = {
@@ -1994,12 +2001,13 @@ export async function fetchInventoryItems(
     lot?: string
     behavior?: 'CONSUMABLE' | 'CAPITAL_ASSET'
     expiry?: 'expired' | 'soon'
+    view?: 'stock'
     signal?: AbortSignal
   },
 ): Promise<InventoryListResponse> {
   const q = new URLSearchParams()
   q.set('page', String(opts.page ?? 1))
-  q.set('limit', String(Math.min(opts.limit ?? 24, 100)))
+  q.set('limit', String(Math.min(opts.limit ?? 24, 200)))
   if (opts.search?.trim()) q.set('search', opts.search.trim())
   if (opts.categoryId?.trim()) q.set('categoryId', opts.categoryId.trim())
   if (opts.includeStats) q.set('includeStats', 'true')
@@ -2014,6 +2022,7 @@ export async function fetchInventoryItems(
   if (opts.expiry === 'expired' || opts.expiry === 'soon') {
     q.set('expiry', opts.expiry)
   }
+  if (opts.view === 'stock') q.set('view', 'stock')
   const res = await apiFetch(`${base}/inventory?${q}`, { signal: opts.signal })
   if (!res.ok) throw new Error(await parseJsonError(res))
   return res.json() as Promise<InventoryListResponse>
@@ -2032,6 +2041,76 @@ export async function fetchInventoryItem(
   return res.json() as Promise<InventoryRow>
 }
 
+export type InventoryReportMoveType =
+  | 'SALE'
+  | 'PURCHASE'
+  | 'WASTE'
+  | 'ADJUSTMENT'
+  | 'COUNT'
+
+export type InventoryProductReport = {
+  item: InventoryRow
+  snapshot: {
+    quantity: number
+    unit: string
+    unitCost: number
+    stockValue: number
+    minStock: number | null
+    belowMinimum: boolean
+    depleted: boolean
+    expiresAt: string | null
+    expiryStatus: 'expired' | 'soon' | 'ok' | null
+    shelfLifeDays?: number | null
+    daysCover: number | null
+    dailyUse: number
+    bottleMl?: number | null
+    bottleCount?: number | null
+  }
+  period: {
+    days: number
+    from: string
+    to: string
+    received: number
+    consumedViaSales: number
+    waste: number
+    inQty: number
+    outQty: number
+  }
+  trend: { day: string; quantity: number; inQty: number; outQty: number }[]
+  recentMoves: {
+    id: string
+    type: InventoryReportMoveType
+    quantity: number
+    qtyBefore: number | null
+    qtyAfter: number | null
+    unit: string
+    note: string | null
+    createdAt: string
+  }[]
+  recipes: {
+    productId: string
+    productName: string
+    productStatus: string
+    quantity: number
+    unit: string
+  }[]
+}
+
+export async function fetchInventoryReport(
+  base: string,
+  id: string,
+  opts?: { days?: number },
+): Promise<InventoryProductReport> {
+  const q = new URLSearchParams()
+  if (opts?.days) q.set('days', String(opts.days))
+  const qs = q.toString()
+  const res = await apiFetch(
+    `${base}/inventory/${encodeURIComponent(id)}/report${qs ? `?${qs}` : ''}`,
+  )
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<InventoryProductReport>
+}
+
 export async function createInventoryItem(
   base: string,
   payload: CreateInventoryPayload,
@@ -2048,7 +2127,7 @@ export async function createInventoryItem(
 export async function recordInventoryWaste(
   base: string,
   id: string,
-  payload: { quantity: number; note?: string },
+  payload: { quantity: number; note?: string; asBottles?: boolean },
 ): Promise<InventoryRow> {
   const res = await apiFetch(`${base}/inventory/${id}/waste`, {
     method: 'POST',
@@ -2062,7 +2141,7 @@ export async function recordInventoryWaste(
 export async function recordInventoryCount(
   base: string,
   id: string,
-  payload: { quantity: number; note?: string },
+  payload: { quantity: number; note?: string; asBottles?: boolean },
 ): Promise<InventoryRow> {
   const res = await apiFetch(`${base}/inventory/${id}/count`, {
     method: 'POST',
