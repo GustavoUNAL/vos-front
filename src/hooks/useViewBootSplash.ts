@@ -16,7 +16,7 @@ export function useViewBootSplash(active: boolean) {
     }
 
     setProgress(100)
-    const hide = window.setTimeout(() => setVisible(false), 380)
+    const hide = window.setTimeout(() => setVisible(false), 90)
     return () => window.clearTimeout(hide)
   }, [active])
 
@@ -25,7 +25,7 @@ export function useViewBootSplash(active: boolean) {
 
 /** Splash solo en la primera carga de la vista (no en paginación ni refetch). */
 export function useInitialViewLoad(ready: boolean) {
-  const [pending, setPending] = useState(true)
+  const [pending, setPending] = useState(!ready)
 
   useEffect(() => {
     if (ready) setPending(false)

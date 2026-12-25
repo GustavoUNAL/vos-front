@@ -65,6 +65,15 @@ export function PosOrderProductsSection({
   const [notesDraft, setNotesDraft] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    const onView = () => {
+      setExtraOpen(false)
+      setNotesLineId(null)
+    }
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [])
+
   const catalogProducts = useMemo(
     () => products.filter((p) => !isPosExtraChargeProduct(p)),
     [products],

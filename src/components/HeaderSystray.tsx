@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { AuthUser } from '../api'
+import { fetchOperationsDay, type AuthUser } from '../api'
 import { buildHeaderNotifications } from '../lib/headerNotifications'
+import { alertAction, alertTarget } from '../lib/opsAlerts'
 import { ThemeSwitch } from './ThemeSwitch'
 import { ProfilePopup } from './ProfilePopup'
 import { UserAvatar } from './UserAvatar'
@@ -53,6 +54,7 @@ export function HeaderSystray({
   onRetryApi,
   baseUrl,
   onSwitchCompany,
+  onOpenApp,
   variant = 'navbar',
 }: {
   user: AuthUser
@@ -65,15 +67,53 @@ export function HeaderSystray({
   onRetryApi?: () => void
   baseUrl?: string
   onSwitchCompany?: (user: AuthUser) => void
+  onOpenApp?: (view: string) => void
   variant?: 'navbar' | 'mobile'
 }) {
   const [openPanel, setOpenPanel] = useState<SystrayPanelId | null>(null)
+  const [dayAlerts, setDayAlerts] = useState<
+    Array<{
+      code: string
+      severity: 'info' | 'warn'
+      title: string
+      detail: string
+    }>
+  >([])
   const rootRef = useRef<HTMLDivElement>(null)
 
-  const notifications = useMemo(
-    () => buildHeaderNotifications({ backendDown, onRetryApi }),
-    [backendDown, onRetryApi],
-  )
+  useEffect(() => {
+    if (!baseUrl) return
+    let cancelled = false
+    void fetchOperationsDay(baseUrl)
+      .then((day) => {
+        if (!cancelled) setDayAlerts(day.alerts)
+      })
+      .catch(() => {
+        if (!cancelled) setDayAlerts([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [baseUrl])
+
+  const notifications = useMemo(() => {
+    const items = buildHeaderNotifications({ backendDown, onRetryApi })
+    for (const alert of dayAlerts) {
+      const target = alertTarget(alert.code)
+      items.push({
+        id: `ops-${alert.code}`,
+        title: alert.title,
+        message: alert.detail,
+        severity: alert.severity === 'warn' ? 'warn' : 'info',
+        actionLabel: target ? alertAction(alert.code) : undefined,
+        onAction:
+          target && onOpenApp
+            ? () => onOpenApp(target)
+            : undefined,
+      })
+    }
+    return items
+  }, [backendDown, dayAlerts, onOpenApp, onRetryApi])
   const notificationCount = notifications.length
   const hello = firstName(user.name)
 

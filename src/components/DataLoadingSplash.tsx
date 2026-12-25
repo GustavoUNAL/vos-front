@@ -1,5 +1,5 @@
 import { useInitialViewLoad } from '../hooks/useViewBootSplash'
-import { BrandMark } from './BrandMark'
+import { VosMark } from './VosMark'
 
 type Props = {
   visible: boolean
@@ -10,7 +10,7 @@ type Props = {
 /** Splash de arranque: se muestra hasta que `ready` sea true (primera carga de la vista). */
 export function ViewBootSplash({
   ready,
-  label = 'Sincronizando con la base de datos…',
+  label = 'Abriendo el módulo…',
 }: {
   ready: boolean
   label?: string
@@ -21,12 +21,9 @@ export function ViewBootSplash({
 
 export function DataLoadingSplash({
   visible,
-  progress,
-  label = 'Sincronizando con la base de datos…',
+  label = 'Abriendo el módulo…',
 }: Props) {
   if (!visible) return null
-
-  const pct = Math.min(100, Math.max(0, Math.round(progress)))
 
   return (
     <div
@@ -37,14 +34,8 @@ export function DataLoadingSplash({
       aria-label={label}
     >
       <div className="data-loading-splash__card data-loading-splash__card--slim data-loading-splash__card--brand-only">
-        <BrandMark size="md" className="brand-mark--splash" />
-        <p className="data-loading-splash__label sr-only">{label}</p>
-        <div className="data-loading-splash__track" aria-hidden>
-          <div
-            className="data-loading-splash__bar"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+        <VosMark />
+        <p className="data-loading-splash__label">{label}</p>
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ChevronDown, Minus, Plus, Search, X } from 'lucide-react'
 import {
   createInventoryItem,
   deleteInventoryItem,
@@ -27,13 +28,8 @@ import {
   type PurchaseLotRow,
 } from '../api'
 import { useMatchMedia } from '../hooks/useMatchMedia'
-import { useFirstName } from '../hooks/useSessionUser'
-import { namedCopy } from '../lib/userIdentity'
 import { useEntityActionAnimation } from '../hooks/useEntityActionAnimation'
-import {
-  MobileAwareFilterBar,
-  MOBILE_FILTER_BREAKPOINT,
-} from './MobileAwareFilterBar'
+import { MOBILE_FILTER_BREAKPOINT } from './MobileAwareFilterBar'
 import { ViewBootSplash } from './DataLoadingSplash'
 import { FloatingGearFab, FloatingGearFabDockAdd } from './FloatingGearFab'
 import { SectionSummaryDeck } from './SectionSummaryDeck'
@@ -69,6 +65,28 @@ function inventoryCategoryLabel(name: string | null | undefined): string {
 type AvailabilityFilter = '' | 'available' | 'depleted'
 type BehaviorFilter = '' | 'CONSUMABLE' | 'CAPITAL_ASSET'
 type ExpiryFilter = '' | 'expired' | 'soon'
+type StockViewMode = 'table' | 'cards'
+
+const STOCK_VIEW_KEY = 'vos-inventory-stock-view-v2'
+
+function readStockView(): StockViewMode {
+  if (typeof window === 'undefined') return 'cards'
+  try {
+    const stored = window.localStorage.getItem(STOCK_VIEW_KEY)
+    if (stored === 'cards' || stored === 'table') return stored
+  } catch {
+    /* ignore quota / private mode */
+  }
+  return 'cards'
+}
+
+function persistStockView(mode: StockViewMode) {
+  try {
+    window.localStorage.setItem(STOCK_VIEW_KEY, mode)
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
 
 function normalizeSearch(value: string): string {
   return value
@@ -79,20 +97,73 @@ function normalizeSearch(value: string): string {
     .trim()
 }
 
-function matchesSmartSearch(row: InventoryRow, query: string): boolean {
+function assignStockPublicIds(
+  rows: Array<{ id: string; name: string; createdAt?: string | null }>,
+): Record<string, string> {
+  const sorted = [...rows].sort((a, b) => {
+    const byDate = (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+    if (byDate !== 0) return byDate
+    const byName = a.name.localeCompare(b.name, 'es')
+    if (byName !== 0) return byName
+    return a.id.localeCompare(b.id)
+  })
+  const map: Record<string, string> = {}
+  sorted.forEach((row, index) => {
+    map[row.id] = String(index + 1).padStart(4, '0')
+  })
+  return map
+}
+
+function matchesSmartSearch(
+  row: InventoryRow,
+  query: string,
+  publicId: string,
+): boolean {
   const tokens = normalizeSearch(query).split(/\s+/).filter(Boolean)
   if (tokens.length === 0) return true
-  const hay = normalizeSearch(
-    [
-      row.name,
-      row.unit,
-      row.lot ?? '',
-      row.category?.name ?? '',
-      row.bottleMl != null ? `${row.bottleMl} ml botella` : '',
-      row.liquorFamily ? 'licor botella' : '',
-    ].join(' '),
-  )
-  return tokens.every((token) => hay.includes(token))
+  const nameWords = normalizeSearch(row.name).split(/\s+/).filter(Boolean)
+  const idNorm = normalizeSearch(publicId)
+  const idBare = String(Number(publicId) || '')
+  return tokens.every((token) => {
+    if (nameWords.some((word) => tokenHitsWord(token, word))) return true
+    if (!idNorm) return false
+    if (/^\d+$/.test(token)) {
+      const padded = token.padStart(4, '0')
+      return (
+        idNorm === token ||
+        idNorm === padded ||
+        idBare === String(Number(token)) ||
+        idNorm.startsWith(token)
+      )
+    }
+    return idNorm === token || idNorm.startsWith(token)
+  })
+}
+
+function tokenHitsWord(token: string, word: string): boolean {
+  if (word === token) return true
+  if (/^\d+$/.test(token) && word.includes(token)) return true
+  if (!word.startsWith(token)) return false
+  if (token.length >= 5) return true
+  return word.length - token.length <= 2
+}
+
+function countAdvancedStockFilters(opts: {
+  filterCategoryId: string
+  lotFilter: string
+  filterAvailability: AvailabilityFilter
+  filterBehavior: BehaviorFilter
+  filterExpiry: ExpiryFilter
+  showStats: boolean
+}): number {
+  return [
+    opts.filterCategoryId !== '',
+    opts.lotFilter.trim() !== '',
+    opts.filterAvailability !== '',
+    opts.filterBehavior !== '',
+    opts.filterExpiry !== '',
+    opts.showStats,
+  ].filter(Boolean).length
 }
 
 function isLiquorBottleRow(row: InventoryRow): boolean {
@@ -184,9 +255,30 @@ function expiryTone(
   return 'ok'
 }
 
-function shelfLifeLabel(days?: number | null): string {
-  if (days == null || days <= 0) return 'Sin límite'
-  return days === 1 ? '1 día' : `${days} días`
+function stockUnitLabel(row: InventoryRow): string {
+  if (isLiquorBottleRow(row)) return 'bot'
+  return row.unit
+}
+
+function daysUntilExpiry(expiresAt?: string | null): number | null {
+  const day = expiresAt?.slice(0, 10) ?? ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const today = bogotaToday()
+  const start = new Date(`${today}T00:00:00.000Z`).getTime()
+  const end = new Date(`${day}T00:00:00.000Z`).getTime()
+  return Math.round((end - start) / 86_400_000)
+}
+
+function expiryHint(expiresAt?: string | null): string {
+  const days = daysUntilExpiry(expiresAt)
+  if (days == null) return 'Sin fecha'
+  if (days < 0) {
+    const ago = Math.abs(days)
+    return ago === 1 ? 'Venció ayer' : `Venció hace ${ago} días`
+  }
+  if (days === 0) return 'Vence hoy'
+  if (days === 1) return 'Vence mañana'
+  return `Quedan ${days} días`
 }
 
 function inventoryTypeLabel(behavior?: string | null): string {
@@ -325,9 +417,9 @@ function rowToDraft(r: InventoryRow): Draft {
 }
 
 export function InventoryManager({ baseUrl }: { baseUrl: string }) {
-  const first = useFirstName()
   const isMobileFilters = useMatchMedia(MOBILE_FILTER_BREAKPOINT)
   const isCompactStock = useMatchMedia('(max-width: 959px)')
+  const [stockView, setStockView] = useState<StockViewMode>(readStockView)
   const { rowClass, panelClass, runPanelRemove, flashSaved } = useEntityActionAnimation()
   const [categories, setCategories] = useState<CategoryRef[]>([])
   const [catError, setCatError] = useState<string | null>(null)
@@ -346,7 +438,12 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   const [filterBehavior, setFilterBehavior] = useState<BehaviorFilter>('')
   const [filterExpiry, setFilterExpiry] = useState<ExpiryFilter>('')
   const [nameFilter, setNameFilter] = useState('')
-  const [nameFilterDebounced, setNameFilterDebounced] = useState('')
+  const [searchPopupOpen, setSearchPopupOpen] = useState(false)
+  const [stockIdCatalog, setStockIdCatalog] = useState<InventoryRow[]>([])
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const [expandedStockIds, setExpandedStockIds] = useState<Record<string, boolean>>(
+    {},
+  )
   const [qtyEdits, setQtyEdits] = useState<Record<string, string>>({})
   const [expiryEdits, setExpiryEdits] = useState<Record<string, string>>({})
   const [shelfLifeEdits, setShelfLifeEdits] = useState<Record<string, string>>(
@@ -439,13 +536,8 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   }, [lotFilter])
 
   useEffect(() => {
-    const t = window.setTimeout(() => setNameFilterDebounced(nameFilter), 160)
-    return () => window.clearTimeout(t)
-  }, [nameFilter])
-
-  useEffect(() => {
     setPage(1)
-  }, [filterCategoryId, filterAvailability, filterBehavior, filterExpiry, lotFilterDebounced, nameFilterDebounced])
+  }, [filterCategoryId, filterAvailability, filterBehavior, filterExpiry, lotFilterDebounced])
 
   const inventoryListQuery = useMemo(
     () => ({
@@ -456,7 +548,6 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
           ? filterAvailability
           : undefined,
       lot: lotFilterDebounced.trim() || undefined,
-      search: nameFilterDebounced.trim() || undefined,
       view: 'stock' as const,
       behavior:
         filterBehavior === 'CONSUMABLE' || filterBehavior === 'CAPITAL_ASSET'
@@ -472,7 +563,6 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       filterAvailability,
       lotFilterDebounced,
       showStats,
-      nameFilterDebounced,
       filterBehavior,
       filterExpiry,
     ],
@@ -521,6 +611,44 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       controller.abort()
     }
   }, [baseUrl, page, inventoryListQuery, listNonce])
+
+  useEffect(() => {
+    const unfiltered =
+      !filterCategoryId &&
+      !filterAvailability &&
+      !filterBehavior &&
+      !filterExpiry &&
+      !lotFilterDebounced
+    if (unfiltered && list.length > 0) setStockIdCatalog(list)
+  }, [
+    list,
+    filterCategoryId,
+    filterAvailability,
+    filterBehavior,
+    filterExpiry,
+    lotFilterDebounced,
+  ])
+
+  const openSearchPopup = useCallback(() => {
+    setSearchPopupOpen(true)
+  }, [])
+
+  const closeSearchPopup = useCallback(() => {
+    setSearchPopupOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (!searchPopupOpen) return
+    const t = window.setTimeout(() => nameFilterInputRef.current?.focus(), 20)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSearchPopup()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [searchPopupOpen, closeSearchPopup])
 
   const openCreate = useCallback(() => {
     setCreating(true)
@@ -577,6 +705,25 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
       }
     },
     [baseUrl, loadProductReport, reportDays],
+  )
+
+  const revealStockItem = useCallback(
+    (row: InventoryRow) => {
+      setSearchPopupOpen(false)
+      setNameFilter('')
+      setSelectedId(row.id)
+      setExpandedStockIds((prev) => ({ ...prev, [row.id]: true }))
+      setStockView('cards')
+      persistStockView('cards')
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          document
+            .querySelector(`[data-stock-id="${row.id}"]`)
+            ?.scrollIntoView({ block: 'center', behavior: 'auto' })
+        })
+      })
+    },
+    [],
   )
 
   const closePanel = useCallback(() => {
@@ -750,6 +897,12 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   }, [closePanel, panelOpen])
 
   useEffect(() => {
+    const onView = () => closePanel()
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [closePanel])
+
+  useEffect(() => {
     if (!panelOpen) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -834,32 +987,59 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
     return items
   }, [list, lowStockIds, meta])
 
-  const visibleList = useMemo(
-    () => list.filter((row) => matchesSmartSearch(row, nameFilter)),
-    [list, nameFilter],
+  const stockPublicIds = useMemo(
+    () => assignStockPublicIds(stockIdCatalog.length > 0 ? stockIdCatalog : list),
+    [stockIdCatalog, list],
   )
 
-  const inventoryFiltersActive = useMemo(
+  const publicIdOf = useCallback(
+    (id: string) => stockPublicIds[id] ?? '----',
+    [stockPublicIds],
+  )
+
+  const visibleList = list
+
+  const searchResults = useMemo(() => {
+    const query = nameFilter.trim()
+    if (!query) return []
+    return list.filter((row) =>
+      matchesSmartSearch(row, query, stockPublicIds[row.id] ?? ''),
+    )
+  }, [list, nameFilter, stockPublicIds])
+
+  const advancedFilterCount = useMemo(
     () =>
-      filterCategoryId !== '' ||
-      lotFilter.trim() !== '' ||
-      filterAvailability !== '' ||
-      filterBehavior !== '' ||
-      nameFilter.trim() !== '' ||
-      filterExpiry !== '' ||
-      showStats,
+      countAdvancedStockFilters({
+        filterCategoryId,
+        lotFilter,
+        filterAvailability,
+        filterBehavior,
+        filterExpiry,
+        showStats,
+      }),
     [
       filterCategoryId,
       lotFilter,
       filterAvailability,
       filterBehavior,
       filterExpiry,
-      nameFilter,
       showStats,
     ],
   )
 
+  const clearStockFilters = useCallback(() => {
+    setFilterCategoryId('')
+    setFilterAvailability('')
+    setLotFilter('')
+    setFilterBehavior('')
+    setFilterExpiry('')
+    setNameFilter('')
+    setShowStats(false)
+    setSearchPopupOpen(false)
+  }, [])
+
   const lotFilterInputRef = useRef<HTMLInputElement>(null)
+  const nameFilterInputRef = useRef<HTMLInputElement>(null)
   const qtySaveTimers = useRef<Record<string, number>>({})
   const shelfLifeSaveTimers = useRef<Record<string, number>>({})
 
@@ -959,6 +1139,18 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
     [patchInventoryRow],
   )
 
+  const bumpQuantity = useCallback(
+    (row: InventoryRow, delta: number) => {
+      const current = num(qtyEdits[row.id] ?? formatStockQty(row))
+      const base = Number.isFinite(current) ? current : num(row.quantity)
+      const next = Math.max(0, Math.round((base + delta) * 100) / 100)
+      const value = Number.isInteger(next) ? String(next) : String(next)
+      setQtyEdits((prev) => ({ ...prev, [row.id]: value }))
+      commitQuantity(row, value)
+    },
+    [commitQuantity, qtyEdits],
+  )
+
   const commitShelfLife = useCallback(
     (row: InventoryRow, rawValue: string) => {
       const raw = rawValue.trim()
@@ -972,7 +1164,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
         return
       }
       if (!raw) {
-        void patchInventoryRow(row, { shelfLifeDays: null })
+        void patchInventoryRow(row, { shelfLifeDays: null, expiresAt: null })
         return
       }
       const days = Number(raw)
@@ -984,7 +1176,10 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
         })
         return
       }
-      void patchInventoryRow(row, { shelfLifeDays: days })
+      void patchInventoryRow(row, {
+        shelfLifeDays: days,
+        expiresAt: addDays(bogotaToday(), days),
+      })
     },
     [patchInventoryRow],
   )
@@ -1003,163 +1198,263 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
   return (
     <div className="products-layout">
       <div className="products-list-pane page-pane--floating-gear-dock">
-        <div className="page-intro">
-          <h2 className="page-title">Stock</h2>
-            <p className="muted page-subtitle">
-              {namedCopy(
-                first,
-                '{name}, aquí puede consultar el stock, el límite de vida útil y la fecha de vencimiento.',
-                'Stock por ítem: cambie cantidad, límite y vencimiento. Toque el nombre para ver el detalle.',
-              )}
-            </p>
-        </div>
-
-        <MobileAwareFilterBar
-          hasActiveFilters={inventoryFiltersActive}
-          trailing={
-            isMobileFilters ? (
-              <div className="mobile-list-toolbar__actions">
+        {!isMobileFilters && (
+          <div className="page-intro inventory-stock-head">
+            <h2 className="page-title">Stock</h2>
+            <div className="inventory-stock-head__actions">
+                {isCompactStock ? (
                 <SectionSummaryDeck
                   section="inventory"
                   items={inventorySummaryItems}
                   loading={loading}
                 />
-                <FloatingGearFabDockAdd
-                  title="Nuevo ítem"
-                  ariaLabel="Nuevo ítem"
-                  onClick={openCreate}
-                />
-              </div>
-            ) : undefined
-          }
-        >
-        <div className="inventory-filter-bar">
-          <div className="inventory-filter-bar__controls" role="search">
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Buscar</span>
-              <input
-                className="inventory-filter__input"
-                type="search"
-                placeholder="Nombre, licor, 375 ml, botella…"
-                value={nameFilter}
-                onChange={(e) => setNameFilter(e.target.value)}
-                aria-label="Buscar por nombre"
-              />
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Tipo</span>
-              <select
-                className="inventory-filter__input"
-                value={filterBehavior}
-                onChange={(e) =>
-                  setFilterBehavior(e.target.value as BehaviorFilter)
-                }
-                aria-label="Filtrar por tipo"
-              >
-                <option value="">Todos</option>
-                <option value="CONSUMABLE">Insumo</option>
-                <option value="CAPITAL_ASSET">Activo</option>
-              </select>
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Categoría</span>
-              <select
-                className="inventory-filter__input"
-                value={filterCategoryId}
-                onChange={(e) => setFilterCategoryId(e.target.value)}
-                aria-label="Filtrar por categoría"
-              >
-                <option value="">Todas</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id} title={c.name}>
-                    {inventoryCategoryLabel(c.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Lote</span>
-              <input
-                ref={lotFilterInputRef}
-                className="inventory-filter__input"
-                type="search"
-                placeholder="Código…"
-                value={lotFilter}
-                onChange={(e) => setLotFilter(e.target.value)}
-                aria-label="Filtrar por código de lote"
-              />
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Estado</span>
-              <select
-                className="inventory-filter__input"
-                value={filterAvailability}
-                onChange={(e) =>
-                  setFilterAvailability(e.target.value as AvailabilityFilter)
-                }
-                aria-label="Filtrar por estado de stock"
-              >
-                <option value="">Todos</option>
-                <option value="available">Disponible</option>
-                <option value="depleted">En cero</option>
-              </select>
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Vence</span>
-              <select
-                className="inventory-filter__input"
-                value={filterExpiry}
-                onChange={(e) =>
-                  setFilterExpiry(e.target.value as ExpiryFilter)
-                }
-                aria-label="Filtrar por vencimiento"
-              >
-                <option value="">Todos</option>
-                <option value="soon">Por vencer</option>
-                <option value="expired">Vencidos</option>
-              </select>
-            </label>
-            <label className="inventory-filter">
-              <span className="inventory-filter__label">Métricas</span>
-              <select
-                className="inventory-filter__input"
-                value={showStats ? 'on' : 'off'}
-                onChange={(e) => setShowStats(e.target.value === 'on')}
-                aria-label="Cargar estadísticas de movimientos"
-              >
-                <option value="off">Resumen</option>
-                <option value="on">Detalle</option>
-              </select>
-            </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="inventory-stock-head__icon"
+                  onClick={openSearchPopup}
+                  aria-label="Buscar por nombre o ID"
+                  title="Buscar"
+                >
+                  <Search className="h-4 w-4" strokeWidth={2} aria-hidden />
+                </button>
+                <div
+                  className="view-toggle view-toggle--compact inventory-stock-view-toggle"
+                  role="tablist"
+                  aria-label="Vista de stock"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={stockView === 'table'}
+                    className={stockView === 'table' ? 'active' : ''}
+                    onClick={() => {
+                      setStockView('table')
+                      persistStockView('table')
+                    }}
+                  >
+                    Tabla
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={stockView === 'cards'}
+                    className={stockView === 'cards' ? 'active' : ''}
+                    onClick={() => {
+                      setStockView('cards')
+                      persistStockView('cards')
+                    }}
+                  >
+                    Tarjetas
+                  </button>
+                </div>
+            </div>
           </div>
-          <div className="inventory-filter-bar__actions">
-            <button
-              type="button"
-              className="btn-secondary btn-compact"
-              onClick={() => {
-                setFilterCategoryId('')
-                setFilterAvailability('')
-                setLotFilter('')
-                setFilterBehavior('')
-                setFilterExpiry('')
-                setNameFilter('')
-              }}
-            >
-              Limpiar
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              data-mobile-filter-primary="inside"
-              onClick={openCreate}
-            >
-              Nuevo ítem
-            </button>
-          </div>
-        </div>
-        </MobileAwareFilterBar>
+        )}
 
-        {!isMobileFilters && (
+        {isMobileFilters ? (
+          <>
+                    <div className="page-intro inventory-stock-head">
+                      <h2 className="page-title">Stock</h2>
+                      <div className="inventory-stock-head__actions">
+                        <SectionSummaryDeck
+                          section="inventory"
+                          items={inventorySummaryItems}
+                          loading={loading}
+                        />
+                        <button
+                          type="button"
+                          className="inventory-stock-head__icon"
+                          onClick={openSearchPopup}
+                          aria-label="Buscar por nombre o ID"
+                          title="Buscar"
+                        >
+                          <Search className="h-4 w-4" strokeWidth={2} aria-hidden />
+                        </button>
+                        <div
+                          className="view-toggle view-toggle--compact inventory-stock-view-toggle"
+                          role="tablist"
+                          aria-label="Vista de stock"
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={stockView === 'table'}
+                            className={stockView === 'table' ? 'active' : ''}
+                            onClick={() => {
+                              setStockView('table')
+                              persistStockView('table')
+                            }}
+                          >
+                            Tabla
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={stockView === 'cards'}
+                            className={stockView === 'cards' ? 'active' : ''}
+                            onClick={() => {
+                              setStockView('cards')
+                              persistStockView('cards')
+                            }}
+                          >
+                            Tarjetas
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className="inventory-stock-fab"
+                      role="toolbar"
+                      aria-label="Acciones de stock"
+                    >
+                      <FloatingGearFabDockAdd
+                        title="Nuevo ítem"
+                        ariaLabel="Nuevo ítem"
+                        onClick={openCreate}
+                      />
+                    </div>
+          </>
+        ) : null}
+        <div className="inventory-filter-bar inventory-filter-bar--stock">
+          <div className="inventory-stock-search">
+            <button
+              type="button"
+              className={`btn-secondary btn-compact inventory-stock-search__advanced${
+                advancedFiltersOpen || advancedFilterCount > 0 ? ' is-active' : ''
+              }`}
+              aria-expanded={advancedFiltersOpen}
+              aria-controls="inventory-stock-advanced"
+              onClick={() => setAdvancedFiltersOpen((open) => !open)}
+            >
+              Avanzado
+              {advancedFilterCount > 0 ? (
+                <span className="inventory-stock-search__badge">
+                  {advancedFilterCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+          {advancedFiltersOpen ? (
+            <div
+              id="inventory-stock-advanced"
+              className="inventory-stock-advanced"
+            >
+              <div className="inventory-filter-bar__controls">
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Tipo</span>
+                  <select
+                    className="inventory-filter__input"
+                    value={filterBehavior}
+                    onChange={(e) =>
+                      setFilterBehavior(e.target.value as BehaviorFilter)
+                    }
+                    aria-label="Filtrar por tipo"
+                  >
+                    <option value="">Todos</option>
+                    <option value="CONSUMABLE">Insumo</option>
+                    <option value="CAPITAL_ASSET">Activo</option>
+                  </select>
+                </label>
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Categoría</span>
+                  <select
+                    className="inventory-filter__input"
+                    value={filterCategoryId}
+                    onChange={(e) => setFilterCategoryId(e.target.value)}
+                    aria-label="Filtrar por categoría"
+                  >
+                    <option value="">Todas</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id} title={c.name}>
+                        {inventoryCategoryLabel(c.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Lote</span>
+                  <input
+                    ref={lotFilterInputRef}
+                    className="inventory-filter__input"
+                    type="search"
+                    placeholder="Código…"
+                    value={lotFilter}
+                    onChange={(e) => setLotFilter(e.target.value)}
+                    aria-label="Filtrar por código de lote"
+                  />
+                </label>
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Estado</span>
+                  <select
+                    className="inventory-filter__input"
+                    value={filterAvailability}
+                    onChange={(e) =>
+                      setFilterAvailability(e.target.value as AvailabilityFilter)
+                    }
+                    aria-label="Filtrar por estado de stock"
+                  >
+                    <option value="">Todos</option>
+                    <option value="available">Disponible</option>
+                    <option value="depleted">En cero</option>
+                  </select>
+                </label>
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Vence</span>
+                  <select
+                    className="inventory-filter__input"
+                    value={filterExpiry}
+                    onChange={(e) =>
+                      setFilterExpiry(e.target.value as ExpiryFilter)
+                    }
+                    aria-label="Filtrar por vencimiento"
+                  >
+                    <option value="">Todos</option>
+                    <option value="soon">Por vencer</option>
+                    <option value="expired">Vencidos</option>
+                  </select>
+                </label>
+                <label className="inventory-filter">
+                  <span className="inventory-filter__label">Métricas</span>
+                  <select
+                    className="inventory-filter__input"
+                    value={showStats ? 'on' : 'off'}
+                    onChange={(e) => setShowStats(e.target.value === 'on')}
+                    aria-label="Cargar estadísticas de movimientos"
+                  >
+                    <option value="off">Resumen</option>
+                    <option value="on">Detalle</option>
+                  </select>
+                </label>
+              </div>
+              <div className="inventory-filter-bar__actions">
+                <button
+                  type="button"
+                  className="btn-secondary btn-compact"
+                  onClick={clearStockFilters}
+                >
+                  Limpiar filtros
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {!isMobileFilters && isCompactStock && (
+          <div
+            className="inventory-stock-fab"
+            role="toolbar"
+            aria-label="Acciones de stock"
+          >
+            <FloatingGearFabDockAdd
+              title="Nuevo ítem"
+              ariaLabel="Nuevo ítem"
+              onClick={openCreate}
+            />
+          </div>
+        )}
+
+        {!isMobileFilters && !isCompactStock && (
           <FloatingGearFab
             navAriaLabel="Productos"
             menuToggleTitleClosed="Configuración del listado"
@@ -1170,9 +1465,9 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
               <button
                 type="button"
                 className="btn-catalog-dock-tool btn-catalog-dock-tool--search"
-                onClick={() => lotFilterInputRef.current?.focus()}
-                aria-label="Buscar por código de lote"
-                title="Buscar por lote"
+                onClick={openSearchPopup}
+                aria-label="Buscar por nombre o ID"
+                title="Buscar"
               >
                 <span className="icon-mobile-search" aria-hidden />
               </button>
@@ -1249,26 +1544,235 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
           </p>
         )}
         {loading && list.length === 0 && (
-          <p className="muted">Cargando inventario…</p>
+          <p className="vos-save-status" role="status">
+            <span className="vos-spinner" aria-hidden />
+            Cargando inventario…
+          </p>
         )}
 
-        {visibleList.length > 0 && isCompactStock && (
+        {visibleList.length > 0 && isCompactStock && stockView === 'table' && (
+          <div className="inventory-stock-table-wrap">
+            <table className="inventory-stock-table">
+              <thead>
+                <tr>
+                  <th className="col-name">Ítem</th>
+                  <th className="num col-qty">Cant.</th>
+                  <th className="col-more" aria-label="Detalles" />
+                </tr>
+              </thead>
+              <tbody>
+                {visibleList.map((r) => {
+                  const low = lowStockIds.has(r.id)
+                  const available = isAvailable(r.quantity)
+                  const expiry = expiryTone(r.expiresAt, r.shelfLifeDays)
+                  const saving = rowSavingId === r.id
+                  const expanded = Boolean(expandedStockIds[r.id])
+                  const status = saving
+                    ? 'Guardando'
+                    : expiry === 'expired'
+                      ? 'Vencido'
+                      : expiry === 'soon'
+                        ? 'Por vencer'
+                        : available
+                          ? 'Disponible'
+                          : 'En cero'
+                  return (
+                    <Fragment key={r.id}>
+                    <tr
+                      data-stock-id={r.id}
+                      className={`${selectedId === r.id ? 'is-active' : ''}${
+                        expiry === 'expired' || low ? ' is-warn' : ''
+                      }${saving ? ' is-saving' : ''}${expanded ? ' is-expanded' : ''}`}
+                      aria-busy={saving}
+                    >
+                      <td className="col-name">
+                        <button
+                          type="button"
+                          className="inventory-stock-table__name"
+                          onClick={() => void openEdit(r)}
+                        >
+                          {r.name}
+                        </button>
+                        <span className="inventory-stock-table__meta">
+                          <span
+                            className={`inventory-stock-table__dot${
+                              saving
+                                ? ' is-saving'
+                                : expiry === 'expired' || expiry === 'soon' || low
+                                  ? ' is-warn'
+                                  : available
+                                    ? ' is-ok'
+                                    : ' is-zero'
+                            }`}
+                            title={status}
+                            aria-label={status}
+                          />
+                          ID {publicIdOf(r.id)}
+                        </span>
+                      </td>
+                      <td className="num col-qty">
+                        <input
+                          className="inventory-qty-input mono"
+                          inputMode="decimal"
+                          aria-label={`Cantidad de ${r.name}`}
+                          disabled={saving}
+                          value={qtyEdits[r.id] ?? formatStockQty(r)}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            setQtyEdits((prev) => ({
+                              ...prev,
+                              [r.id]: value,
+                            }))
+                            const pending = qtySaveTimers.current[r.id]
+                            if (pending) window.clearTimeout(pending)
+                            qtySaveTimers.current[r.id] = window.setTimeout(() => {
+                              commitQuantity(r, value)
+                            }, 450)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur()
+                          }}
+                          onBlur={(e) => {
+                            commitQuantity(r, e.currentTarget.value)
+                          }}
+                        />
+                      </td>
+                      <td className="col-more">
+                        <button
+                          type="button"
+                          className="inventory-stock-card__expand"
+                          aria-expanded={expanded}
+                          aria-label={
+                            expanded
+                              ? `Ocultar detalles de ${r.name}`
+                              : `Ver más detalles de ${r.name}`
+                          }
+                          onClick={() =>
+                            setExpandedStockIds((prev) => ({
+                              ...prev,
+                              [r.id]: !prev[r.id],
+                            }))
+                          }
+                        >
+                          <ChevronDown
+                            className="h-4 w-4"
+                            strokeWidth={2.2}
+                            aria-hidden
+                          />
+                        </button>
+                      </td>
+                    </tr>
+                    {expanded ? (
+                      <tr className="inventory-stock-table__details">
+                        <td colSpan={3}>
+                          <p className="inventory-stock-card__details muted">
+                            {inventoryCategoryLabel(r.category?.name)}
+                            {r.bottleMl != null ? ` · ${r.bottleMl} ml` : ''}
+                            {` · ${status}`}
+                          </p>
+                          <div className="inventory-stock-table__detail-fields">
+                            <input
+                              className={`inventory-expiry-input${
+                                expiry === 'expired'
+                                  ? ' inventory-expiry-input--expired'
+                                  : expiry === 'soon'
+                                    ? ' inventory-expiry-input--soon'
+                                    : ''
+                              }`}
+                              type="date"
+                              aria-label={`Fecha de vencimiento de ${r.name}`}
+                              disabled={saving}
+                              value={
+                                expiryEdits[r.id] ?? r.expiresAt?.slice(0, 10) ?? ''
+                              }
+                              onChange={(e) => {
+                                const next = e.target.value.trim()
+                                setExpiryEdits((prev) => ({
+                                  ...prev,
+                                  [r.id]: next,
+                                }))
+                                const current = r.expiresAt?.slice(0, 10) ?? ''
+                                if (next === current) return
+                                void patchInventoryRow(r, {
+                                  expiresAt: next || null,
+                                })
+                              }}
+                            />
+                            <input
+                              className="inventory-shelf-input mono"
+                              inputMode="numeric"
+                              aria-label={`Límite de vida útil de ${r.name}`}
+                              disabled={saving}
+                              placeholder="—"
+                              value={
+                                shelfLifeEdits[r.id] ??
+                                (r.shelfLifeDays != null
+                                  ? String(r.shelfLifeDays)
+                                  : '')
+                              }
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => {
+                                const value = e.target.value
+                                setShelfLifeEdits((prev) => ({
+                                  ...prev,
+                                  [r.id]: value,
+                                }))
+                                queueShelfLifeSave(r, value)
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur()
+                              }}
+                              onBlur={(e) => {
+                                const pending = shelfLifeSaveTimers.current[r.id]
+                                if (pending) window.clearTimeout(pending)
+                                commitShelfLife(r, e.currentTarget.value)
+                              }}
+                            />
+                            <em
+                              className={`inventory-stock-card__hint${
+                                expiry === 'expired' || expiry === 'soon'
+                                  ? ' is-warn'
+                                  : ''
+                              }`}
+                            >
+                              {expiryHint(expiryEdits[r.id] ?? r.expiresAt)}
+                            </em>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {visibleList.length > 0 && stockView === 'cards' && (
           <div className="inventory-stock-cards">
             {visibleList.map((r) => {
               const low = lowStockIds.has(r.id)
               const available = isAvailable(r.quantity)
               const expiry = expiryTone(r.expiresAt, r.shelfLifeDays)
+              const expanded = Boolean(expandedStockIds[r.id])
               return (
                 <article
                   key={r.id}
+                  data-stock-id={r.id}
                   className={`inventory-stock-card${
                     selectedId === r.id ? ' is-active' : ''
-                  }${expiry === 'expired' || low ? ' is-warn' : ''}`}
+                  }${expiry === 'expired' || low ? ' is-warn' : ''}${
+                    rowSavingId === r.id ? ' is-saving' : ''
+                  }${expanded ? ' is-expanded' : ''}`}
+                  aria-busy={rowSavingId === r.id}
                 >
                   <div className="inventory-stock-card__top">
                     <InventoryProductMark
                       name={r.name}
                       category={r.category?.name}
+                      size="sm"
                     />
                     <div className="inventory-stock-card__identity">
                       <button
@@ -1279,20 +1783,15 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                         {r.name}
                       </button>
                       <p className="inventory-stock-card__meta muted">
-                        {inventoryCategoryLabel(r.category?.name)}
-                        {r.bottleMl != null ? ` · ${r.bottleMl} ml` : ''}
-                        {` · ${formatStockQty(r)} `}
-                        {r.unit === 'botella'
-                          ? Number(r.quantity) === 1
-                            ? 'botella'
-                            : 'botellas'
-                          : r.unit}
-                        {r.shelfLifeDays != null
-                          ? ` · ${shelfLifeLabel(r.shelfLifeDays)}`
-                          : ''}
+                        ID {publicIdOf(r.id)}
                       </p>
                     </div>
-                    {expiry === 'expired' ? (
+                    {rowSavingId === r.id ? (
+                      <span className="vos-save-status" role="status">
+                        <span className="vos-spinner" aria-hidden />
+                        Guardando
+                      </span>
+                    ) : expiry === 'expired' ? (
                       <span className="badge badge-warn">Vencido</span>
                     ) : expiry === 'soon' ? (
                       <span className="badge badge-warn">Por vencer</span>
@@ -1301,112 +1800,178 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                     ) : (
                       <span className="badge badge-muted">En cero</span>
                     )}
-                  </div>
-                  <div className="inventory-stock-card__fields">
-                    <label className="inventory-stock-card__field">
-                      <span>Cantidad</span>
-                      <input
-                        className="inventory-qty-input mono"
-                        inputMode="decimal"
-                        aria-label={`Cantidad de ${r.name}`}
-                        disabled={rowSavingId === r.id}
-                        value={qtyEdits[r.id] ?? formatStockQty(r)}
-                        onChange={(e) => {
-                          const value = e.target.value
-                          setQtyEdits((prev) => ({
-                            ...prev,
-                            [r.id]: value,
-                          }))
-                          const pending = qtySaveTimers.current[r.id]
-                          if (pending) window.clearTimeout(pending)
-                          qtySaveTimers.current[r.id] = window.setTimeout(() => {
-                            commitQuantity(r, value)
-                          }, 450)
-                        }}
-                        onBlur={(e) => {
-                          commitQuantity(r, e.currentTarget.value)
-                        }}
-                      />
-                    </label>
-                    <label className="inventory-stock-card__field">
-                      <span>Vence</span>
-                      <input
-                        className={`inventory-expiry-input${
-                          expiry === 'expired'
-                            ? ' inventory-expiry-input--expired'
-                            : expiry === 'soon'
-                              ? ' inventory-expiry-input--soon'
-                              : ''
-                        }`}
-                        type="date"
-                        aria-label={`Fecha de vencimiento de ${r.name}`}
-                        disabled={rowSavingId === r.id}
-                        value={
-                          expiryEdits[r.id] ?? r.expiresAt?.slice(0, 10) ?? ''
-                        }
-                        onChange={(e) => {
-                          const next = e.target.value.trim()
-                          setExpiryEdits((prev) => ({
-                            ...prev,
-                            [r.id]: next,
-                          }))
-                          const current = r.expiresAt?.slice(0, 10) ?? ''
-                          if (next === current) return
-                          void patchInventoryRow(r, {
-                            expiresAt: next || null,
-                          })
-                        }}
-                      />
-                    </label>
-                    <label className="inventory-stock-card__field">
-                      <span>Límite (días)</span>
-                      <input
-                        className="inventory-shelf-input mono"
-                        inputMode="numeric"
-                        aria-label={`Límite de vida útil de ${r.name}`}
-                        disabled={rowSavingId === r.id}
-                        placeholder="Sin límite"
-                        value={
-                          shelfLifeEdits[r.id] ??
-                          (r.shelfLifeDays != null ? String(r.shelfLifeDays) : '')
-                        }
-                        onChange={(e) => {
-                          const value = e.target.value
-                          setShelfLifeEdits((prev) => ({
-                            ...prev,
-                            [r.id]: value,
-                          }))
-                          queueShelfLifeSave(r, value)
-                        }}
-                        onBlur={(e) => {
-                          const pending = shelfLifeSaveTimers.current[r.id]
-                          if (pending) window.clearTimeout(pending)
-                          commitShelfLife(r, e.currentTarget.value)
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {r.shelfLifeDays != null ? (
                     <button
                       type="button"
-                      className="btn-secondary btn-compact inventory-stock-card__apply"
-                      disabled={rowSavingId === r.id}
-                      onClick={() => {
-                        const next = addDays(bogotaToday(), r.shelfLifeDays ?? 0)
-                        setExpiryEdits((prev) => ({ ...prev, [r.id]: next }))
-                        void patchInventoryRow(r, { expiresAt: next })
-                      }}
+                      className="inventory-stock-card__expand"
+                      aria-expanded={expanded}
+                      aria-label={
+                        expanded
+                          ? `Ocultar detalles de ${r.name}`
+                          : `Ver más detalles de ${r.name}`
+                      }
+                      onClick={() =>
+                        setExpandedStockIds((prev) => ({
+                          ...prev,
+                          [r.id]: !prev[r.id],
+                        }))
+                      }
                     >
-                      Usar límite desde hoy
+                      <ChevronDown
+                        className="h-4 w-4"
+                        strokeWidth={2.2}
+                        aria-hidden
+                      />
                     </button>
-                  ) : null}
+                  </div>
+                  <div className="inventory-stock-card__fields">
+                    <label className="inventory-stock-card__field inventory-stock-card__field--qty">
+                      <span className="sr-only">Cantidad</span>
+                      <div className="inventory-qty-stepper">
+                        <button
+                          type="button"
+                          className="inventory-qty-stepper__btn"
+                          aria-label={`Restar cantidad de ${r.name}`}
+                          disabled={
+                            rowSavingId === r.id ||
+                            num(qtyEdits[r.id] ?? formatStockQty(r)) <= 0
+                          }
+                          onClick={() => bumpQuantity(r, -1)}
+                        >
+                          <Minus className="h-4 w-4" strokeWidth={2.2} aria-hidden />
+                        </button>
+                        <div className="inventory-qty-stepper__value">
+                          <input
+                            className="inventory-qty-input mono"
+                            inputMode="decimal"
+                            aria-label={`Cantidad de ${r.name}`}
+                            disabled={rowSavingId === r.id}
+                            value={qtyEdits[r.id] ?? formatStockQty(r)}
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => {
+                              const value = e.target.value
+                              setQtyEdits((prev) => ({
+                                ...prev,
+                                [r.id]: value,
+                              }))
+                              const pending = qtySaveTimers.current[r.id]
+                              if (pending) window.clearTimeout(pending)
+                              qtySaveTimers.current[r.id] = window.setTimeout(() => {
+                                commitQuantity(r, value)
+                              }, 450)
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur()
+                            }}
+                            onBlur={(e) => {
+                              commitQuantity(r, e.currentTarget.value)
+                            }}
+                          />
+                          <span className="inventory-qty-stepper__unit">
+                            {stockUnitLabel(r)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="inventory-qty-stepper__btn"
+                          aria-label={`Sumar cantidad de ${r.name}`}
+                          disabled={rowSavingId === r.id}
+                          onClick={() => bumpQuantity(r, 1)}
+                        >
+                          <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden />
+                        </button>
+                      </div>
+                    </label>
+                    {expanded ? (
+                      <>
+                        <p className="inventory-stock-card__details muted">
+                          {inventoryCategoryLabel(r.category?.name)}
+                          {r.bottleMl != null ? ` · ${r.bottleMl} ml` : ''}
+                        </p>
+                        <label className="inventory-stock-card__field">
+                          <span className="sr-only">Vence</span>
+                          <input
+                            className={`inventory-expiry-input${
+                              expiry === 'expired'
+                                ? ' inventory-expiry-input--expired'
+                                : expiry === 'soon'
+                                  ? ' inventory-expiry-input--soon'
+                                  : ''
+                            }`}
+                            type="date"
+                            aria-label={`Fecha de vencimiento de ${r.name}`}
+                            disabled={rowSavingId === r.id}
+                            value={
+                              expiryEdits[r.id] ?? r.expiresAt?.slice(0, 10) ?? ''
+                            }
+                            onChange={(e) => {
+                              const next = e.target.value.trim()
+                              setExpiryEdits((prev) => ({
+                                ...prev,
+                                [r.id]: next,
+                              }))
+                              const current = r.expiresAt?.slice(0, 10) ?? ''
+                              if (next === current) return
+                              void patchInventoryRow(r, {
+                                expiresAt: next || null,
+                              })
+                            }}
+                          />
+                        </label>
+                        <label className="inventory-stock-card__field">
+                          <span className="sr-only">Límite</span>
+                          <div className="inventory-shelf-wrap">
+                            <input
+                              className="inventory-shelf-input mono"
+                              inputMode="numeric"
+                              aria-label={`Límite de vida útil de ${r.name}`}
+                              disabled={rowSavingId === r.id}
+                              placeholder="Sin límite"
+                              value={
+                                shelfLifeEdits[r.id] ??
+                                (r.shelfLifeDays != null
+                                  ? String(r.shelfLifeDays)
+                                  : '')
+                              }
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => {
+                                const value = e.target.value
+                                setShelfLifeEdits((prev) => ({
+                                  ...prev,
+                                  [r.id]: value,
+                                }))
+                                queueShelfLifeSave(r, value)
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur()
+                              }}
+                              onBlur={(e) => {
+                                const pending = shelfLifeSaveTimers.current[r.id]
+                                if (pending) window.clearTimeout(pending)
+                                commitShelfLife(r, e.currentTarget.value)
+                              }}
+                            />
+                            <span className="inventory-shelf-wrap__unit">días</span>
+                          </div>
+                        </label>
+                        <em
+                          className={`inventory-stock-card__hint${
+                            expiry === 'expired' || expiry === 'soon'
+                              ? ' is-warn'
+                              : ''
+                          }`}
+                        >
+                          {expiryHint(expiryEdits[r.id] ?? r.expiresAt)}
+                        </em>
+                      </>
+                    ) : null}
+                  </div>
                 </article>
               )
             })}
           </div>
         )}
 
-        {visibleList.length > 0 && !isCompactStock && (
+        {visibleList.length > 0 && !isCompactStock && stockView === 'table' && (
           <div className="data-table-wrap data-table-elevated inventory-table-wrap">
             <table className={`data-table data-table-striped inventory-table${showStats ? ' inventory-table--detail' : ''}`}>
               <thead>
@@ -1447,6 +2012,7 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                   return (
                     <tr
                       key={r.id}
+                      data-stock-id={r.id}
                       className={rowClass(
                         r.id,
                         selectedId === r.id
@@ -1463,13 +2029,18 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                             category={r.category?.name}
                             size="sm"
                           />
-                          <button
-                            type="button"
-                            className="table-link"
-                            onClick={() => void openEdit(r)}
-                          >
-                            {r.name}
-                          </button>
+                          <div className="inventory-name-cell__text">
+                            <button
+                              type="button"
+                              className="table-link"
+                              onClick={() => void openEdit(r)}
+                            >
+                              {r.name}
+                            </button>
+                            <span className="inventory-stock-id mono">
+                              ID {publicIdOf(r.id)}
+                            </span>
+                          </div>
                         </div>
                       </td>
                       <td className="inventory-td-bottle">
@@ -1564,7 +2135,12 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                         </div>
                       </td>
                       <td className="inventory-col-status">
-                        {expiry === 'expired' ? (
+                        {rowSavingId === r.id ? (
+                          <span className="vos-save-status" role="status">
+                            <span className="vos-spinner" aria-hidden />
+                            Guardando
+                          </span>
+                        ) : expiry === 'expired' ? (
                           <span className="badge badge-warn">Vencido</span>
                         ) : available ? (
                           <span className="badge badge-ok">Disponible</span>
@@ -1653,10 +2229,10 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
           </div>
         )}
 
-        {meta && meta.total > 0 && (
+        {meta && visibleList.length > 0 && (
           <div className="pagination-bar">
             <span className="muted">
-              {meta.total} ítem{meta.total !== 1 ? 's' : ''}
+              {visibleList.length} ítem{visibleList.length !== 1 ? 's' : ''}
             </span>
             {pageDots.length > 1 && (
               <div className="pager-dots" aria-hidden>
@@ -1688,9 +2264,98 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
         )}
 
         {!loading && visibleList.length === 0 && !listError && (
-          <p className="empty-hint">No hay ítems. Crea uno o ajusta la búsqueda.</p>
+          <p className="empty-hint">
+            No hay ítems. Crea uno o ajusta los filtros.
+          </p>
         )}
       </div>
+
+      {searchPopupOpen &&
+        createPortal(
+          <div
+            className="inventory-search-popup-backdrop"
+            role="presentation"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeSearchPopup()
+            }}
+          >
+            <section
+              className="inventory-search-popup"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="inventory-search-popup-title"
+            >
+              <div className="inventory-search-popup__head">
+                <h2 id="inventory-search-popup-title">Buscar stock</h2>
+                <button
+                  type="button"
+                  className="inventory-search-popup__close"
+                  aria-label="Cerrar búsqueda"
+                  onClick={closeSearchPopup}
+                >
+                  <X className="h-4 w-4" strokeWidth={2.2} aria-hidden />
+                </button>
+              </div>
+              <label className="inventory-stock-search__field">
+                <span className="sr-only">Buscar por nombre o ID</span>
+                <input
+                  ref={nameFilterInputRef}
+                  className="inventory-filter__input inventory-stock-search__input"
+                  type="search"
+                  placeholder="Nombre o ID de 4 dígitos…"
+                  value={nameFilter}
+                  onChange={(e) => setNameFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchResults[0]) {
+                      e.preventDefault()
+                      revealStockItem(searchResults[0])
+                    }
+                  }}
+                  aria-label="Buscar por nombre o ID"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                />
+              </label>
+              <div className="inventory-search-popup__results" role="listbox">
+                {!nameFilter.trim() ? (
+                  <p className="inventory-search-popup__hint">
+                    Escribe el nombre o el ID de 4 dígitos.
+                  </p>
+                ) : searchResults.length === 0 ? (
+                  <p className="inventory-search-popup__hint">
+                    No hay productos que coincidan con “{nameFilter.trim()}”.
+                  </p>
+                ) : (
+                  searchResults.map((row) => (
+                    <button
+                      key={row.id}
+                      type="button"
+                      className="inventory-search-popup__item"
+                      role="option"
+                      onClick={() => revealStockItem(row)}
+                    >
+                      <InventoryProductMark
+                        name={row.name}
+                        category={row.category?.name}
+                        size="sm"
+                      />
+                      <span className="inventory-search-popup__identity">
+                        <strong>{row.name}</strong>
+                        <span className="inventory-stock-id mono">
+                          ID {publicIdOf(row.id)}
+                        </span>
+                      </span>
+                      <span className="inventory-search-popup__qty mono">
+                        {formatStockQty(row)} {stockUnitLabel(row)}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
 
       {panelOpen && draft && createPortal(
         <div
@@ -1729,6 +2394,11 @@ export function InventoryManager({ baseUrl }: { baseUrl: string }) {
                     ? 'Nuevo ítem'
                     : draft.name.trim() || 'Informe del producto'}
                 </h2>
+                {!creating && selectedId ? (
+                  <p className="inventory-stock-id mono">
+                    ID {publicIdOf(selectedId)}
+                  </p>
+                ) : null}
                 {!creating ? (
                   <div className="inv-report-tabs view-toggle" role="tablist">
                     <button

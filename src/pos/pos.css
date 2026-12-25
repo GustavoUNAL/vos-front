@@ -5160,11 +5160,11 @@
     box-sizing: border-box;
   }
 
-  .app-shell--mobile-dock .app-main:has(.pos-root) {
+  .app-shell--mobile-dock .app-main:has(.app-view-pane:not([hidden]) .pos-root) {
     overflow: hidden;
   }
 
-  .app-shell--mobile-dock .app-main:has(.pos-root) > .app-view-enter {
+  .app-shell--mobile-dock .app-main:has(.app-view-pane:not([hidden]) .pos-root) > .app-view-enter {
     flex: 1 1 0;
     min-height: 0;
     height: 100%;
@@ -5172,7 +5172,8 @@
     flex-direction: column;
   }
 
-  .app-shell--mobile-dock .app-view-enter > .pos-root,
+  .app-shell--mobile-dock .app-view-enter .app-view-pane:not([hidden]),
+  .app-shell--mobile-dock .app-view-enter .pos-root,
   .app-shell--mobile-dock .app-main > .pos-root {
     flex: 1 1 0;
     min-height: 0;

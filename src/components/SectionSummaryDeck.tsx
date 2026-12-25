@@ -39,6 +39,12 @@ export function SectionSummaryDeck({
     return () => window.removeEventListener('keydown', onKey)
   }, [detailOpen])
 
+  useEffect(() => {
+    const onView = () => setDetailOpen(false)
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [])
+
   if (!loading && items.length === 0) return null
 
   const loadingOnly = Boolean(

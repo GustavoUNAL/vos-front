@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useMatchMedia } from './hooks/useMatchMedia'
 import { SessionUserContext } from './hooks/useSessionUser'
 import { rememberSignedInName, firstName } from './lib/userIdentity'
@@ -34,10 +34,9 @@ import { ProductsManager } from './components/ProductsManager'
 import { ShopAdminView } from './components/ShopAdminView'
 import { StaffManager } from './components/StaffManager'
 import { FinanceAnalyticsView } from './components/FinanceAnalyticsView'
-import { BreakEvenView } from './components/BreakEvenView'
 import { TasksView } from './components/TasksView'
 import { ProjectsHistoryView } from './components/ProjectsHistoryView'
-import { canAccessView, canViewFinance, canViewFinancialPlan, canViewProjects, canViewTasks, hasBookingModule, isHealthClinicCompany } from './lib/permissions'
+import { canAccessView, canViewFinance, canViewProjects, canViewTasks, hasBookingModule, isHealthClinicCompany } from './lib/permissions'
 import { DentalClinicApp } from './dental/DentalClinicApp'
 import { isDentalView, type DentalView } from './dental/dentalNav'
 import { BookingApp } from './booking/BookingApp'
@@ -66,6 +65,7 @@ import { CompanySelectView } from './components/CompanySelectView'
 import { LandingView } from './components/LandingView'
 import { LegalPageView } from './components/LegalPageView'
 import { BrandMark } from './components/BrandMark'
+import { VosMark } from './components/VosMark'
 import {
   isMobileChromeView,
   MobileAppChrome,
@@ -86,6 +86,7 @@ import {
   setPendingSalesDate,
 } from './lib/pending-view-filter'
 import { setPendingPosTableId } from './lib/pending-pos-navigation'
+import { prefetchLauncherView, resetLauncherPrefetch } from './lib/modulePrefetch'
 import {
   consumeGoogleAuthHash,
   googleAuthErrorMessage,
@@ -122,13 +123,47 @@ import { userNeedsBusinessSetup } from './lib/businessSetup'
 import { isOdooHomeView } from './lib/odooNav'
 import {
   buildCompanyViewHash,
+  externalShopUrlForUser,
   getCompanySlugFromUser,
+  openExternalShopIfNeeded,
   parseCompanyAppHash,
   type AppView,
 } from './lib/companyRoutes'
 import './App.css'
 
 type View = AppView
+
+const KEEP_ALIVE_VIEWS = new Set<View>([
+  'home',
+  'menu',
+  'products',
+  'recipes',
+  'inventory',
+  'sales',
+  'pos',
+  'cash-close',
+  'purchases',
+  'staff',
+  'tasks',
+  'analytics',
+  'metas',
+  'gastos',
+  'shop',
+])
+
+function ViewPane({
+  active,
+  children,
+}: {
+  active: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className="app-view-pane" hidden={!active} aria-hidden={!active}>
+      {children}
+    </div>
+  )
+}
 
 function getViewFromHash(): View | null {
   return parseCompanyAppHash().view
@@ -229,19 +264,49 @@ export default function App() {
   }, [user, view])
 
   useEffect(() => {
+    if (!user || view !== 'shop') return
+    openExternalShopIfNeeded(user)
+  }, [user, view])
+
+  useEffect(() => {
     if (!isMobileNav) setMobileSheetOpen(false)
   }, [isMobileNav])
 
   useEffect(() => {
     setMobileSheetOpen(false)
     setAssistantOpen(false)
+    window.dispatchEvent(new Event('vos:app-view'))
   }, [view])
 
   const personalLife = isPersonalLifeCompany(user)
 
+  const [keptViews, setKeptViews] = useState<View[]>(() => [view])
+
+  useEffect(() => {
+    setKeptViews([view])
+    resetLauncherPrefetch()
+  }, [user?.companyId])
+
+  useEffect(() => {
+    if (!KEEP_ALIVE_VIEWS.has(view)) return
+    setKeptViews((prev) => {
+      const without = prev.filter((item) => item !== view)
+      const next = [...without, view]
+      return next.length > 6 ? next.slice(-6) : next
+    })
+  }, [view])
+
+  const keepView = (name: View) => view === name || keptViews.includes(name)
+
+  const navigateAppView = (next: View) => {
+    if (next === 'shop' && openExternalShopIfNeeded(user)) return
+    prefetchLauncherView(baseUrl, next)
+    setView(next)
+  }
+
   const handleMobileNavigate = (v: MobileChromeView) => {
     setAssistantOpen(false)
-    setView(v)
+    navigateAppView(v)
     if (v === 'recipes') {
       window.history.replaceState({}, '', '#/recipes')
     }
@@ -499,6 +564,7 @@ export default function App() {
   if (authInitializing) {
     return (
       <div className="app-initial-boot" aria-busy="true" aria-label="Cargando VOS-AI">
+        <VosMark />
         <BrandMark size="lg" className="brand-mark--splash" />
       </div>
     )
@@ -704,7 +770,7 @@ export default function App() {
               : () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
           }
           onNavigate={(v) => {
-            setView(v as View)
+            navigateAppView(v as View)
             if (v === 'recipes') {
               window.history.replaceState({}, '', '#/recipes')
             }
@@ -768,51 +834,71 @@ export default function App() {
               }
             />
           ) : null}
-          <div key={view} className="app-view-enter">
-          {view === 'menu' && !SALES_FLOOR_ONLY && !PLATFORM_MODE && (
+          <div className="app-view-enter">
+          {keepView('menu') && !SALES_FLOOR_ONLY && !PLATFORM_MODE && (
+            <ViewPane active={view === 'menu'}>
             <NavigationHub
               companyName={user?.companyName}
               onNavigate={(v: HubTargetView) => {
-                setView(v)
+                navigateAppView(v)
                 if (v === 'recipes') {
                   window.history.replaceState({}, '', '#/recipes')
                 }
               }}
             />
+            </ViewPane>
           )}
-          {PLATFORM_MODE && view === 'home' && (
+          {PLATFORM_MODE && keepView('home') && (
+            <ViewPane active={view === 'home'}>
             <OdooHomeScreen
               companyName={user?.companyName}
               user={user}
               canViewFinance={canViewFinance(user)}
               canViewTasks={canViewTasks(user)}
               baseUrl={baseUrl}
-              onOpenApp={(v) => setView(v as View)}
+              onOpenApp={(v) => navigateAppView(v as View)}
             />
+            </ViewPane>
           )}
-          {PLATFORM_MODE && view === 'shop' && (
+          {PLATFORM_MODE && view === 'shop' && externalShopUrlForUser(user) ? (
+            <p className="muted">Abriendo arandanocafe.com…</p>
+          ) : null}
+          {PLATFORM_MODE && keepView('shop') && !externalShopUrlForUser(user) && (
+            <ViewPane active={view === 'shop'}>
             <ShopAdminView
               baseUrl={baseUrl}
               onOpenProducts={() => setView('products')}
               onOpenPos={() => setView('pos')}
             />
+            </ViewPane>
           )}
-          {view === 'products' && <ProductsManager baseUrl={baseUrl} />}
-          {!SALES_FLOOR_ONLY && view === 'recipes' && (
-            <RecipesView baseUrl={baseUrl} />
+          {keepView('products') && (
+            <ViewPane active={view === 'products'}>
+              <ProductsManager baseUrl={baseUrl} />
+            </ViewPane>
           )}
-          {!SALES_FLOOR_ONLY && view === 'inventory' && (
-            <InventoryManager baseUrl={baseUrl} />
+          {!SALES_FLOOR_ONLY && keepView('recipes') && (
+            <ViewPane active={view === 'recipes'}>
+              <RecipesView baseUrl={baseUrl} />
+            </ViewPane>
           )}
-          {view === 'sales' && (
+          {!SALES_FLOOR_ONLY && keepView('inventory') && (
+            <ViewPane active={view === 'inventory'}>
+              <InventoryManager baseUrl={baseUrl} />
+            </ViewPane>
+          )}
+          {keepView('sales') && (
+            <ViewPane active={view === 'sales'}>
             <SalesManager
               baseUrl={baseUrl}
               user={user}
               inaugurationDate={inaugurationDateForUser(user)}
               companyName={user.companyName}
             />
+            </ViewPane>
           )}
-          {PLATFORM_MODE && view === 'cash-close' && (
+          {PLATFORM_MODE && keepView('cash-close') && (
+            <ViewPane active={view === 'cash-close'}>
             <CashCloseManager
               baseUrl={baseUrl}
               companyName={user.companyName}
@@ -830,17 +916,26 @@ export default function App() {
                 setView('pos')
               }}
             />
+            </ViewPane>
           )}
-          {!SALES_FLOOR_ONLY && view === 'pos' && <PosApp />}
+          {!SALES_FLOOR_ONLY && keepView('pos') && (
+            <ViewPane active={view === 'pos'}>
+              <PosApp />
+            </ViewPane>
+          )}
           {(PLATFORM_MODE || (!SALES_FLOOR_ONLY && !PLATFORM_MODE)) &&
-            view === 'purchases' && (
+            keepView('purchases') && (
+              <ViewPane active={view === 'purchases'}>
               <PurchaseLotsView
                 baseUrl={baseUrl}
                 inaugurationDate={inaugurationDateForUser(user)}
               />
+              </ViewPane>
             )}
-          {PLATFORM_MODE && view === 'staff' && (
-            <StaffManager baseUrl={baseUrl} user={user} />
+          {PLATFORM_MODE && keepView('staff') && (
+            <ViewPane active={view === 'staff'}>
+              <StaffManager baseUrl={baseUrl} user={user} />
+            </ViewPane>
           )}
           {PLATFORM_MODE && view === 'aura' && personalLife && (
             <AuraModuleView baseUrl={baseUrl} />
@@ -848,23 +943,34 @@ export default function App() {
           {PLATFORM_MODE && view === 'notes' && personalLife && (
             <NotesModuleView baseUrl={baseUrl} />
           )}
-          {PLATFORM_MODE && view === 'tasks' && canViewTasks(user) && (
-            <TasksView baseUrl={baseUrl} user={user} />
+          {PLATFORM_MODE && keepView('tasks') && canViewTasks(user) && (
+            <ViewPane active={view === 'tasks'}>
+              <TasksView baseUrl={baseUrl} user={user} />
+            </ViewPane>
           )}
           {PLATFORM_MODE && view === 'projects' && canViewProjects(user) && (
             <ProjectsHistoryView baseUrl={baseUrl} personal={personalLife} />
           )}
-          {PLATFORM_MODE && view === 'analytics' && canViewFinance(user) && !personalLife && (
-            <FinanceAnalyticsView baseUrl={baseUrl} />
+          {PLATFORM_MODE &&
+          (keepView('analytics') || keepView('metas')) &&
+          canViewFinance(user) &&
+          !personalLife && (
+            <ViewPane active={view === 'analytics' || view === 'metas'}>
+              <FinanceAnalyticsView
+                baseUrl={baseUrl}
+                initialSection={view === 'metas' ? 'plan' : 'resumen'}
+              />
+            </ViewPane>
           )}
-          {PLATFORM_MODE && view === 'metas' && canViewFinancialPlan(user) && !personalLife && (
-            <BreakEvenView baseUrl={baseUrl} />
+          {PLATFORM_MODE && keepView('gastos') && canAccessView(user, 'gastos') && personalLife && (
+            <ViewPane active={view === 'gastos'}>
+              <PersonalMoneyView baseUrl={baseUrl} />
+            </ViewPane>
           )}
-          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && personalLife && (
-            <PersonalMoneyView baseUrl={baseUrl} />
-          )}
-          {PLATFORM_MODE && view === 'gastos' && canAccessView(user, 'gastos') && !personalLife && (
-            <OperatorBillsView baseUrl={baseUrl} />
+          {PLATFORM_MODE && keepView('gastos') && canAccessView(user, 'gastos') && !personalLife && (
+            <ViewPane active={view === 'gastos'}>
+              <OperatorBillsView baseUrl={baseUrl} />
+            </ViewPane>
           )}
           {PLATFORM_MODE && view === 'relations' && personalLife && (
             <PersonalRelationsView baseUrl={baseUrl} />

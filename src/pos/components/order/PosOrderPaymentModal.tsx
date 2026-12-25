@@ -71,6 +71,14 @@ export function PosOrderPaymentModal({
   }, [open])
 
   useEffect(() => {
+    const onView = () => {
+      if (open) onClose()
+    }
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [open, onClose])
+
+  useEffect(() => {
     if (!open) return
     const prevOverflow = document.body.style.overflow
     document.body.classList.add('pos-payment-modal-open')

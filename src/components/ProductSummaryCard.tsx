@@ -33,6 +33,12 @@ export function ProductSummaryCard({
   const detailDialogId = useId()
 
   useEffect(() => {
+    const onView = () => setDetailOpen(false)
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [])
+
+  useEffect(() => {
     if (!detailOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDetailOpen(false)

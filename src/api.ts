@@ -505,10 +505,69 @@ export async function parseJsonError(res: Response): Promise<string> {
   }
 }
 
+const GET_CACHE_TTL_MS = 20_000
+
+type CachedGet = {
+  at: number
+  status: number
+  statusText: string
+  headers: [string, string][]
+  body: ArrayBuffer
+}
+
+const getResponseCache = new Map<string, CachedGet>()
+const inflightGets = new Map<string, Promise<CachedGet | null>>()
+
+function getCacheKey(url: string, companyId: string | null, auth: boolean): string {
+  return `${auth ? '1' : '0'}|${companyId ?? ''}|${url}`
+}
+
+function responseFromGetCache(entry: CachedGet): Response {
+  return new Response(entry.body.slice(0), {
+    status: entry.status,
+    statusText: entry.statusText,
+    headers: entry.headers,
+  })
+}
+
+export function clearApiGetCache(): void {
+  getResponseCache.clear()
+  inflightGets.clear()
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth:logout', () => clearApiGetCache())
+}
+
 export async function apiFetch(
   url: string,
   init?: RequestInit & { auth?: boolean; retried?: boolean },
 ): Promise<Response> {
+  const method = (init?.method ?? 'GET').toUpperCase()
+  const auth = init?.auth !== false
+  const token = auth ? getAccessToken() : null
+  const companyId = auth ? resolveAuthCompanyId(token) : null
+  const cacheableGet = method === 'GET' || method === 'HEAD'
+
+  if (cacheableGet) {
+    if (init?.signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    const key = getCacheKey(url, companyId, auth)
+    const hit = getResponseCache.get(key)
+    if (hit && Date.now() - hit.at < GET_CACHE_TTL_MS) {
+      return responseFromGetCache(hit)
+    }
+    const pending = inflightGets.get(key)
+    if (pending) {
+      const shared = await pending
+      if (init?.signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError')
+      }
+      if (shared) return responseFromGetCache(shared)
+    }
+  }
+
   if (isBackendDown()) {
     // Re-probar: el probe inicial puede haber fallado mientras Nest aún arrancaba.
     resetBackendProbe()
@@ -523,9 +582,6 @@ export async function apiFetch(
       )
     }
   }
-  const auth = init?.auth !== false
-  const token = auth ? getAccessToken() : null
-  const companyId = auth ? resolveAuthCompanyId(token) : null
   const headers = new Headers(init?.headers ?? undefined)
   if (
     typeof init?.body === 'string' &&
@@ -536,43 +592,86 @@ export async function apiFetch(
   }
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (companyId) headers.set('X-Company-Id', companyId)
-  const res = await fetch(url, { ...init, headers, credentials: 'include' })
-  /** Token rechazado por el API → intentar refresh una vez y, si falla, cerrar sesión. */
-  if (auth && token && res.status === 401) {
-    if (!init?.retried) {
-      const refreshed = await refreshAccessToken()
-      if (refreshed) return apiFetch(url, { ...init, retried: true })
-    }
-    await logoutSession()
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('auth:logout'))
-    }
-  }
-  if (auth && res.status === 403 && typeof window !== 'undefined') {
-    const body = (await res
-      .clone()
-      .json()
-      .catch(() => null)) as ApiErrorBody | null
-    if (body?.code === 'TRIAL_LIMIT') {
-      window.dispatchEvent(new CustomEvent('vos:trial-limit', { detail: body }))
-    } else if (token && companyId) {
-      const msg = formatApiErrorFromBody(body, '')
-      if (
-        /Seleccione una empresa|Seleccioná una empresa|Sin acceso a esta empresa|Contexto de empresa|X-Company-Id/i.test(
-          msg,
-        )
-      ) {
-        const jwtCompany = companyIdFromAccessToken(token)
-        if (!jwtCompany || jwtCompany !== companyId) {
-          setCompanyId(jwtCompany)
-        }
-        window.dispatchEvent(
-          new CustomEvent('auth:tenant-denied', { detail: { message: msg } }),
-        )
+
+  const run = async (): Promise<Response> => {
+    const fetchInit: RequestInit = { ...init, headers, credentials: 'include' }
+    if (cacheableGet) delete fetchInit.signal
+    const res = await fetch(url, fetchInit)
+    /** Token rechazado por el API → intentar refresh una vez y, si falla, cerrar sesión. */
+    if (auth && token && res.status === 401) {
+      if (!init?.retried) {
+        const refreshed = await refreshAccessToken()
+        if (refreshed) return apiFetch(url, { ...init, retried: true })
+      }
+      await logoutSession()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth:logout'))
       }
     }
+    if (auth && res.status === 403 && typeof window !== 'undefined') {
+      const body = (await res
+        .clone()
+        .json()
+        .catch(() => null)) as ApiErrorBody | null
+      if (body?.code === 'TRIAL_LIMIT') {
+        window.dispatchEvent(new CustomEvent('vos:trial-limit', { detail: body }))
+      } else if (token && companyId) {
+        const msg = formatApiErrorFromBody(body, '')
+        if (
+          /Seleccione una empresa|Seleccioná una empresa|Sin acceso a esta empresa|Contexto de empresa|X-Company-Id/i.test(
+            msg,
+          )
+        ) {
+          const jwtCompany = companyIdFromAccessToken(token)
+          if (!jwtCompany || jwtCompany !== companyId) {
+            setCompanyId(jwtCompany)
+          }
+          window.dispatchEvent(
+            new CustomEvent('auth:tenant-denied', { detail: { message: msg } }),
+          )
+        }
+      }
+    }
+    return res
   }
-  return res
+
+  if (!cacheableGet) {
+    const res = await run()
+    if (res.ok) clearApiGetCache()
+    return res
+  }
+
+  const key = getCacheKey(url, companyId, auth)
+  let live: Response | null = null
+  const pending = (async (): Promise<CachedGet | null> => {
+    const res = await run()
+    live = res
+    if (!res.ok) return null
+    const contentType = res.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return null
+    const body = await res.clone().arrayBuffer()
+    const entry: CachedGet = {
+      at: Date.now(),
+      status: res.status,
+      statusText: res.statusText,
+      headers: [...res.headers.entries()],
+      body,
+    }
+    getResponseCache.set(key, entry)
+    return entry
+  })()
+  inflightGets.set(key, pending)
+  try {
+    const entry = await pending
+    if (init?.signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    if (entry) return responseFromGetCache(entry)
+    if (live) return live
+    return run()
+  } finally {
+    inflightGets.delete(key)
+  }
 }
 
 export type LoginPayload = { email: string; password: string; companyId?: string }
@@ -4290,6 +4389,41 @@ export async function fetchBreakEvenPlan(base: string): Promise<BreakEvenPlan> {
   const res = await apiFetch(`${base}/analytics/break-even`)
   if (!res.ok) throw new Error(await parseJsonError(res))
   return res.json() as Promise<BreakEvenPlan>
+}
+
+export type StockCapacityIngredient = {
+  inventoryItemId: string
+  name: string
+  unit: string
+  stock: number
+  needPerUnit: number
+  possibleUnits: number
+  limiting: boolean
+}
+
+export type StockCapacityProduct = {
+  productId: string
+  productName: string
+  salePriceCOP: number
+  recipeYield: number
+  possibleUnits: number
+  potentialSalesCOP: number
+  missingRecipe: boolean
+  limitingNames: string[]
+  ingredients: StockCapacityIngredient[]
+}
+
+export type StockCapacityPlan = {
+  asOf: string
+  products: StockCapacityProduct[]
+}
+
+export async function fetchStockCapacity(
+  base: string,
+): Promise<StockCapacityPlan> {
+  const res = await apiFetch(`${base}/analytics/stock-capacity`)
+  if (!res.ok) throw new Error(await parseJsonError(res))
+  return res.json() as Promise<StockCapacityPlan>
 }
 
 export type MonthUtilitiesSnapshot = {

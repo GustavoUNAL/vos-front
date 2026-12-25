@@ -188,7 +188,6 @@ export function buildDesktopNavGroups(options: {
         label: 'Finanzas',
         items: [
           { view: 'analytics', label: 'Finanzas' },
-          { view: 'metas', label: 'Plan financiero' },
           { view: 'gastos', label: 'Recibos' },
         ],
       })

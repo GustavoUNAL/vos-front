@@ -183,6 +183,16 @@ export function StaffManager({
   const autoPeriodSteps = useRef(0)
   const manageAll = canManageAllStaff(user)
 
+  useEffect(() => {
+    const onView = () => {
+      setMemberModalOpen(false)
+      setShiftModalOpen(false)
+      setProfileMember(null)
+    }
+    window.addEventListener('vos:app-view', onView)
+    return () => window.removeEventListener('vos:app-view', onView)
+  }, [])
+
   const ownMember = useMemo(() => {
     if (!user) return manageAll ? null : (members[0] ?? null)
     return (

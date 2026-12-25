@@ -78,7 +78,6 @@ export function buildLauncherApps(options?: {
     }
     if (options?.canViewFinance ?? canViewFinance(user)) {
       apps.push({ view: 'analytics', label: 'Finanzas', group: 'finance' })
-      apps.push({ view: 'metas', label: 'Plan financiero', group: 'finance' })
     }
     if (user) {
       return apps

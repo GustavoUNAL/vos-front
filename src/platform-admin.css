@@ -990,16 +990,17 @@
   width: 1.65rem;
   height: 1.65rem;
   overflow: hidden;
-  border-radius: 8px;
-  background: #010409;
+  border-radius: 9px;
+  background: color-mix(in srgb, #58a6ff 16%, var(--surface-elevated));
+  color: #2b6fbf;
   line-height: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #58a6ff 28%, transparent);
 }
 
-.platform-admin-return__mark img {
+.platform-admin-return__glyph {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .platform-admin-return__label {
@@ -1007,14 +1008,25 @@
 }
 
 .platform-admin-return--compact {
-  min-height: 2.15rem;
-  padding: 0.18rem 0.7rem 0.18rem 0.22rem;
-  gap: 0.38rem;
+  min-height: 2.35rem;
+  padding: 0.16rem 0.72rem 0.16rem 0.2rem;
+  gap: 0.4rem;
   font-size: 0.78rem;
   font-weight: 750;
   color: var(--heading);
   background: color-mix(in srgb, #58a6ff 12%, var(--surface-elevated));
   border-color: color-mix(in srgb, #58a6ff 42%, var(--border));
+}
+
+.platform-admin-return--compact .platform-admin-return__mark {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 10px;
+}
+
+.platform-admin-return--compact .platform-admin-return__glyph {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .platform-admin-return--compact:hover {

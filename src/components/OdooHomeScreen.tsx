@@ -6,12 +6,11 @@ import { isBookingLedCompany } from '../lib/permissions'
 import { greetUser, namedCopy } from '../lib/userIdentity'
 import { buildLauncherApps } from '../lib/appLauncher'
 import { AppLauncherIcon, LAUNCHER_GROUP_CLASS } from './AppLauncherIcon'
-import { landingIcon } from './landing/landingIcons'
 import { mobileViewClass } from './mobile/mobileView'
-import { type CSSProperties } from 'react'
+import { type CSSProperties, useEffect } from 'react'
 import { useSessionUser } from '../hooks/useSessionUser'
-import { OperationsPulse } from './OperationsPulse'
 import { CompanyJournal } from './CompanyJournal'
+import { prefetchLauncherIdle, prefetchLauncherView } from '../lib/modulePrefetch'
 
 export function OdooHomeScreen({
   onOpenApp,
@@ -35,6 +34,21 @@ export function OdooHomeScreen({
   const hello = greetUser(who?.name)
   const company = displayCompanyName(companyName ?? who?.companyName)
 
+  const appViewsKey = apps.map((app) => app.view).join('|')
+  useEffect(() => {
+    if (!baseUrl) return
+    prefetchLauncherIdle(
+      baseUrl,
+      appViewsKey
+        .split('|')
+        .filter((view) =>
+          ['products', 'recipes', 'inventory', 'sales', 'pos', 'purchases'].includes(
+            view,
+          ),
+        ),
+    )
+  }, [baseUrl, appViewsKey])
+
   return (
     <div className={mobileViewClass('home', 'odoo-home')}>
       <header className="odoo-home__hero">
@@ -50,21 +64,18 @@ export function OdooHomeScreen({
               : personal
                 ? '{name}, tu vida privada: gastos, relaciones, proyectos y tiempo.'
                 : PLATFORM_MODE
-                  ? '{name}, seleccione un módulo para comenzar el día.'
+                  ? 'Elige un módulo o atiende lo que pide el día.'
                   : '{name}, este es su espacio de trabajo.',
             isBookingLedCompany(who)
               ? 'Las reservas llegan por el enlace público. Atienda, marque el servicio como terminado y revíselo en el cierre del día.'
               : personal
                 ? 'Tu vida privada: gastos, relaciones, proyectos y tiempo.'
                 : PLATFORM_MODE
-                  ? 'Seleccione un módulo para comenzar.'
+                  ? 'Elige un módulo o atiende lo que pide el día.'
                   : 'Su espacio de trabajo.',
           )}
         </p>
       </header>
-      {baseUrl && !personal ? (
-        <OperationsPulse baseUrl={baseUrl} onOpenApp={onOpenApp} companyName={company} />
-      ) : null}
       <div className={`odoo-home__workspace${personal ? ' odoo-home__workspace--centered' : ''}`}>
         <section
           className={`odoo-home__modules${personal ? ' odoo-home__modules--sequence' : ''}`}
@@ -80,7 +91,6 @@ export function OdooHomeScreen({
           ) : null}
           <ul className="odoo-home__grid">
         {apps.map((app, index) => {
-          const art = landingIcon(app.view)
           const step = personal ? String(index + 1).padStart(2, '0') : null
           return (
           <li
@@ -91,10 +101,16 @@ export function OdooHomeScreen({
             <button
               type="button"
               className={`odoo-app-tile odoo-app-tile--home ${LAUNCHER_GROUP_CLASS[app.group]}`}
+              onPointerEnter={() => {
+                if (baseUrl) prefetchLauncherView(baseUrl, app.view)
+              }}
+              onFocus={() => {
+                if (baseUrl) prefetchLauncherView(baseUrl, app.view)
+              }}
               onClick={() => onOpenApp(app.view)}
             >
-              <span className={`odoo-app-tile__icon${art ? ' odoo-app-tile__icon--art' : ''}`} aria-hidden>
-                {art ? <img src={art} alt="" /> : <AppLauncherIcon view={app.view} />}
+              <span className="odoo-app-tile__icon" aria-hidden>
+                <AppLauncherIcon view={app.view} />
               </span>
               <span className="odoo-app-tile__label">
                 {step ? (

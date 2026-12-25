@@ -57,7 +57,7 @@
   }
 
   .app-shell--mobile-dock .app-main > .mobile-view:not(.mobile-view--pos),
-  .app-shell--mobile-dock .app-main .app-view-enter > .mobile-view:not(.mobile-view--pos) {
+  .app-shell--mobile-dock .app-main .app-view-enter .mobile-view:not(.mobile-view--pos) {
     padding-inline: var(--mv-pad-x);
   }
 
@@ -109,8 +109,12 @@
   }
 
   .mobile-view.odoo-home .odoo-home__hero {
-    margin-bottom: 0.85rem;
+    margin-bottom: 0.55rem;
     text-align: center;
+  }
+
+  .mobile-view.odoo-home .ops-pulse {
+    margin-bottom: 0.75rem;
   }
 
   .mobile-view.odoo-home .odoo-home__brand {

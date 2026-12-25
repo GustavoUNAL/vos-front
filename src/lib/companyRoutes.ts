@@ -133,6 +133,35 @@ export function buildCompanyViewHash(
   return query ? `${base}?${query}` : base
 }
 
+export const ARANDANO_PUBLIC_SITE = 'https://www.arandanocafe.com'
+
+export function isArandanoCompany(user: AuthUser | null | undefined): boolean {
+  if (!user) return false
+  const slug = getCompanySlugFromUser(user).toLowerCase()
+  const name = (user.companyName ?? '').trim().toLowerCase()
+  return (
+    user.companyId === 'seed-arandano-cafe-bar' ||
+    slug === 'arandano' ||
+    name.includes('arándano') ||
+    name.includes('arandano')
+  )
+}
+
+export function externalShopUrlForUser(
+  user: AuthUser | null | undefined,
+): string | null {
+  return isArandanoCompany(user) ? ARANDANO_PUBLIC_SITE : null
+}
+
+export function openExternalShopIfNeeded(
+  user: AuthUser | null | undefined,
+): boolean {
+  const url = externalShopUrlForUser(user)
+  if (!url) return false
+  window.location.assign(url)
+  return true
+}
+
 export function shopUrlForCompany(slug: string): string {
   const configured = (import.meta.env.VITE_APP_URL as string | undefined)?.trim()
   const origin = (configured || window.location.origin).replace(/\/$/, '')

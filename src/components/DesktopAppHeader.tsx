@@ -17,6 +17,7 @@ import { HeaderSystray } from './HeaderSystray'
 import { BrandMark } from './BrandMark'
 import { CompanyBrand } from './CompanyBrand'
 import { PlatformAdminBar } from './PlatformAdminBar'
+import { useMatchMedia } from '../hooks/useMatchMedia'
 import '../platform-admin.css'
 
 type DesktopAppHeaderProps = {
@@ -85,6 +86,7 @@ export function DesktopAppHeader({
   const navContext = findNavContext(view, groups)
   const [appMenuOpen, setAppMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
+  const compactDesktop = useMatchMedia('(max-width: 1279px)')
 
   const closeAppMenu = useCallback(() => setAppMenuOpen(false), [])
 
@@ -159,6 +161,10 @@ export function DesktopAppHeader({
                 <span className="odoo-navbar__company-switch-name">{user.companyName}</span>
                 <ChevronDown className="odoo-navbar__company-switch-icon" strokeWidth={2} aria-hidden />
               </button>
+            ) : homeScreen && user.companyName ? (
+              <span className="odoo-navbar__company-label" title={user.companyName}>
+                {user.companyName}
+              </span>
             ) : null}
 
             {!homeScreen && navContext ? (
@@ -204,7 +210,7 @@ export function DesktopAppHeader({
 
           <div className="odoo-navbar__end">
             {onReturnToPlatform ? (
-              <PlatformAdminBar onReturn={onReturnToPlatform} />
+              <PlatformAdminBar onReturn={onReturnToPlatform} compact={compactDesktop} />
             ) : null}
             <HeaderSystray
               user={user}
@@ -217,6 +223,7 @@ export function DesktopAppHeader({
               assistantOpen={assistantOpen}
               backendDown={backendDown}
               onRetryApi={onRetryApi}
+              onOpenApp={onNavigate}
             />
           </div>
         </div>
@@ -229,6 +236,7 @@ export function DesktopAppHeader({
         user={user}
         canViewFinance={canViewFinance}
         canViewTasks={canViewTasks}
+        baseUrl={baseUrl}
       />
     </>
   )

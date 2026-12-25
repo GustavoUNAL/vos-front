@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { NavGroupId } from '../navTypes'
 
 export type LauncherIconView =
@@ -27,6 +28,27 @@ export type LauncherIconView =
   | 'relations'
   | 'time'
 
+const stroke = {
+  stroke: 'currentColor',
+  strokeWidth: 1.55,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+}
+
+function Glyph({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      {children}
+    </svg>
+  )
+}
+
 export function AppLauncherIcon({
   view,
   className = 'app-launcher-tile__glyph',
@@ -38,287 +60,277 @@ export function AppLauncherIcon({
   switch (view) {
     case 'home':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M4.2 10.6 12 4.2l7.8 6.4V19.4A1.4 1.4 0 0 1 18.4 20.8h-4.2v-5.4H9.8v5.4H5.6A1.4 1.4 0 0 1 4.2 19.4v-8.8Z"
+            fill="currentColor"
+            fillOpacity="0.16"
+            {...stroke}
           />
-        </svg>
+        </Glyph>
       )
     case 'products':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M4 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5Zm9 0a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V5ZM4 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Zm9 0a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M7.2 9.2h7.4c.4 2.8-.2 5.6-1.8 7.2H9c-1.6-1.6-2.2-4.4-1.8-7.2Z"
+            fill="currentColor"
+            fillOpacity="0.16"
+            {...stroke}
           />
-        </svg>
+          <path d="M14.6 10.4h1.7a2.1 2.1 0 0 1 0 4.2h-1.3" {...stroke} />
+          <path d="M8.4 18.6h6.2" {...stroke} />
+          <path d="M9.4 6.2c.3-.8.3-1.5 0-2.2M12 6.4c.3-.8.3-1.6 0-2.4" {...stroke} />
+        </Glyph>
       )
     case 'recipes':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M6 3h12a1 1 0 0 1 1 1v16l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M5.2 5.4A1.6 1.6 0 0 1 6.8 3.8h10.4A1.6 1.6 0 0 1 18.8 5.4v13.2A1.6 1.6 0 0 1 17.2 20.2H6.8A1.6 1.6 0 0 1 5.2 18.6V5.4Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
+          <path d="M8.4 8.2h7.2M8.4 11.4h5.4" {...stroke} />
           <path
-            d="M9 8h6M9 12h4"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+            d="M9.2 16.6c.8-1.5 1.8-2.2 2.8-2.2s2 .7 2.8 2.2"
+            {...stroke}
           />
-        </svg>
+        </Glyph>
       )
     case 'inventory':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M21 16.5V8.2a1.9 1.9 0 0 0-.9-1.6l-7-4.1a1.9 1.9 0 0 0-2 0l-7 4.1A1.9 1.9 0 0 0 3 8.2v8.3a1.9 1.9 0 0 0 1 1.6l7 4.1a1.9 1.9 0 0 0 2 0l7-4.1a1.9 1.9 0 0 0 1-1.6Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M12 3.4 20.2 8v8L12 20.6 3.8 16V8L12 3.4Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path
-            d="m3.3 7.7 8.7 5 8.7-5M12 22V12.7"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+          <path d="M12 12.1 20.2 8M12 12.1 3.8 8M12 12.1v8.5" {...stroke} />
+        </Glyph>
       )
     case 'sales':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M6 9h15l-1.5 9h-12L6 9Zm0 0L5 3H2"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            d="M7.2 8.4h12.2l-1.3 8.1H8.6L7.2 8.4Z"
+            fill="currentColor"
+            fillOpacity="0.16"
+            {...stroke}
           />
-          <circle cx="9" cy="20" r="1.35" fill="currentColor" />
-          <circle cx="18" cy="20" r="1.35" fill="currentColor" />
-        </svg>
+          <path d="M7.2 8.4 6.1 4.2H3.4" {...stroke} />
+          <circle cx="9.4" cy="19.2" r="1.25" fill="currentColor" />
+          <circle cx="16.8" cy="19.2" r="1.25" fill="currentColor" />
+        </Glyph>
       )
     case 'pos':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <rect x="3" y="4" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.35" />
-          <path
-            d="M7 9h4M7 12h10M7 15h6"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+        <Glyph className={c}>
+          <rect
+            x="3.4"
+            y="3.8"
+            width="17.2"
+            height="12.4"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path
-            d="M8 20h8"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+          <path d="M7 8h4.2M7 11.2h10" {...stroke} />
+          <path d="M8.2 19.4h7.6M12 16.2v3.2" {...stroke} />
+        </Glyph>
       )
     case 'shop':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M4 9h16l-1.2 10H5.2L4 9Zm2-4h12l1 4H5l1-4Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M4.4 9.2h15.2l-1.1 9.4H5.5L4.4 9.2Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path d="M9 13v5M15 13v5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-        </svg>
+          <path d="M6.2 9.2 7.4 4.8h9.2l1.2 4.4" {...stroke} />
+          <path d="M9.2 13.2v4.2M14.8 13.2v4.2" {...stroke} />
+        </Glyph>
       )
     case 'cash-close':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <rect x="3" y="7" width="18" height="12" rx="2" stroke="currentColor" strokeWidth="1.35" />
-          <path
-            d="M7 11h4M13 11h.01M7 15h10"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+        <Glyph className={c}>
+          <rect
+            x="3.4"
+            y="7.2"
+            width="17.2"
+            height="11.4"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path
-            d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+          <path d="M8.2 7.2V5.6A1.8 1.8 0 0 1 10 3.8h4a1.8 1.8 0 0 1 1.8 1.8v1.6" {...stroke} />
+          <circle cx="12" cy="12.8" r="2.15" {...stroke} />
+        </Glyph>
       )
     case 'purchases':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M9 3v2m6-2v2M5 9h14l-1 12H6L5 9Zm0 0-.7-3.5A1 1 0 0 1 5.3 4h13.4a1 1 0 0 1 .9 1.5L19 9"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            d="M6.2 8.6h11.6l-.9 10.2H7.1L6.2 8.6Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-        </svg>
+          <path d="M9 8.6V7.1A3 3 0 0 1 12 4.1a3 3 0 0 1 3 3v1.5" {...stroke} />
+        </Glyph>
       )
     case 'tasks':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path
-            d="M9 6h12M9 12h12M9 18h12M5 6l1 1 2-2M5 12l1 1 2-2M5 18l1 1 2-2"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <Glyph className={c}>
+          <rect
+            x="4.2"
+            y="3.8"
+            width="15.6"
+            height="16.4"
+            rx="2.2"
+            fill="currentColor"
+            fillOpacity="0.12"
+            {...stroke}
           />
-        </svg>
+          <path d="m7.4 8.4 1.2 1.2 2.2-2.4M12.2 8.6h4.2" {...stroke} />
+          <path d="m7.4 13.2 1.2 1.2 2.2-2.4M12.2 13.4h4.2" {...stroke} />
+          <path d="M7.6 17.6h8.6" {...stroke} />
+        </Glyph>
       )
     case 'projects':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M4 7h16v12H4V7Zm4-3h8l1 3H7l1-3Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M4.2 8.2h15.6v10.2H4.2V8.2Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path
-            d="M8 12h8M8 16h5"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+          <path d="M8.2 8.2 9.4 4.8h5.2l1.2 3.4" {...stroke} />
+          <path d="M8 12.4h8M8 15.6h5.2" {...stroke} />
+        </Glyph>
       )
     case 'staff':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.35" />
+        <Glyph className={c}>
+          <circle cx="12" cy="8.1" r="3.15" fill="currentColor" fillOpacity="0.16" {...stroke} />
           <path
-            d="M5 20c0-3.3 3.1-5 7-5s7 1.7 7 5"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+            d="M5.4 19.4c.4-3.1 3.1-4.8 6.6-4.8s6.2 1.7 6.6 4.8"
+            fill="currentColor"
+            fillOpacity="0.12"
+            {...stroke}
           />
-        </svg>
+        </Glyph>
       )
     case 'analytics':
+      return (
+        <Glyph className={c}>
+          <path d="M4.2 18.6h15.6" {...stroke} />
+          <path d="M7.2 18.6V11" {...stroke} />
+          <path d="M12 18.6V7.4" {...stroke} />
+          <path d="M16.8 18.6v-5.4" {...stroke} />
+          <path
+            d="M6.2 10.2 12 6.2l4.8 3.4"
+            fill="currentColor"
+            fillOpacity="0.12"
+            {...stroke}
+          />
+        </Glyph>
+      )
     case 'metas':
+      return (
+        <Glyph className={c}>
+          <circle cx="12" cy="12" r="7.4" fill="currentColor" fillOpacity="0.1" {...stroke} />
+          <circle cx="12" cy="12" r="4.1" {...stroke} />
+          <circle cx="12" cy="12" r="1.35" fill="currentColor" />
+        </Glyph>
+      )
     case 'costs':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M4 18h16" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-          <path
-            d="m7 14 3-3 3 2 4-6"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <Glyph className={c}>
+          <rect
+            x="4.2"
+            y="5.2"
+            width="15.6"
+            height="13.6"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.12"
+            {...stroke}
           />
-        </svg>
+          <path d="M8 9.4h8M8 12.4h5.4M8 15.4h6.6" {...stroke} />
+        </Glyph>
       )
     case 'gastos':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M7.2 3.8h9.6v16.4l-1.6-1.1-1.6 1.1-1.6-1.1-1.6 1.1-1.6-1.1-1.6 1.1V3.8Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path
-            d="M8 11h8M8 15h5"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+          <path d="M9.4 8.2h5.2M9.4 11.4h5.2M9.4 14.6h3.4" {...stroke} />
+        </Glyph>
       )
     case 'explorer':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <ellipse cx="12" cy="6.5" rx="7" ry="3" stroke="currentColor" strokeWidth="1.35" />
-          <path
-            d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+        <Glyph className={c}>
+          <ellipse cx="12" cy="6.4" rx="6.6" ry="2.6" fill="currentColor" fillOpacity="0.14" {...stroke} />
+          <path d="M5.4 6.4v4.6c0 1.5 3 2.7 6.6 2.7s6.6-1.2 6.6-2.7V6.4" {...stroke} />
+          <path d="M5.4 11v4.6c0 1.5 3 2.7 6.6 2.7s6.6-1.2 6.6-2.7V11" {...stroke} />
+        </Glyph>
       )
     case 'booking':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path
-            d="M7 3.5v3M17 3.5v3M4.5 8.5h15M6 5.5h12a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 18 20.5H6A1.5 1.5 0 0 1 4.5 19V7A1.5 1.5 0 0 1 6 5.5Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+        <Glyph className={c}>
+          <rect
+            x="4.2"
+            y="5.4"
+            width="15.6"
+            height="14.2"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.12"
+            {...stroke}
           />
-          <path
-            d="M8 13h3v3H8z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
-          />
-        </svg>
+          <path d="M8 3.8v3.2M16 3.8v3.2M4.2 9.4h15.6" {...stroke} />
+          <rect x="8" y="12.2" width="3.2" height="3.2" rx="0.6" fill="currentColor" fillOpacity="0.2" {...stroke} />
+        </Glyph>
       )
     case 'settings':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
+          <circle cx="12" cy="12" r="3" fill="currentColor" fillOpacity="0.16" {...stroke} />
           <path
-            d="M10 13.5a3.2 3.2 0 0 0 4.5 0l2.2-2.2a3.2 3.2 0 0 0-4.5-4.5L11 8"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
+            d="M12 3.8v2.1M12 18.1v2.1M4.9 7.1l1.8 1.1M17.3 15.8l1.8 1.1M4.9 16.9l1.8-1.1M17.3 8.2l1.8-1.1"
+            {...stroke}
           />
-          <path
-            d="M14 10.5a3.2 3.2 0 0 0-4.5 0L7.3 12.7a3.2 3.2 0 0 0 4.5 4.5L13 16"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+        </Glyph>
       )
     case 'customers':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="12" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.35" />
-          <path
-            d="M5.5 19c.8-3.2 3.2-5 6.5-5s5.7 1.8 6.5 5"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-        </svg>
+        <Glyph className={c}>
+          <circle cx="12" cy="8.2" r="3" fill="currentColor" fillOpacity="0.16" {...stroke} />
+          <path d="M5.6 19.2c.7-3 3-4.7 6.4-4.7s5.7 1.7 6.4 4.7" {...stroke} />
+        </Glyph>
       )
     case 'services':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path
-            d="M7 4.5h10M7 9.5h10M7 14.5h6"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-          <path
-            d="M7 19.5h4"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-          />
-          <circle cx="17.5" cy="17.5" r="2.2" stroke="currentColor" strokeWidth="1.35" />
-        </svg>
+        <Glyph className={c}>
+          <path d="M7 6.2h10M7 10.4h10M7 14.6h6" {...stroke} />
+          <circle cx="17.2" cy="17.2" r="2.4" fill="currentColor" fillOpacity="0.16" {...stroke} />
+        </Glyph>
       )
     case 'aura':
       return (
         <svg className={c} viewBox="0 0 64 64" fill="none" aria-hidden>
-          <rect x="16" y="22" width="32" height="26" rx="8" stroke="currentColor" strokeWidth="2.5" />
+          <rect x="16" y="22" width="32" height="26" rx="8" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="2.5" />
           <circle cx="26" cy="34" r="4" fill="currentColor" />
           <circle cx="38" cy="34" r="4" fill="currentColor" />
           <path d="M28 42h8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
@@ -328,33 +340,33 @@ export function AppLauncherIcon({
       )
     case 'notes':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <Glyph className={c}>
           <path
-            d="M6 3.5h9.5L18.5 7v13.5H6V3.5Z"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinejoin="round"
+            d="M6.2 3.8h8.8L18.6 7.4v12.8H6.2V3.8Z"
+            fill="currentColor"
+            fillOpacity="0.14"
+            {...stroke}
           />
-          <path d="M15.5 3.5V7H18.5" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-          <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-        </svg>
+          <path d="M15 3.8v3.6h3.6" {...stroke} />
+          <path d="M8.6 11.2h7M8.6 14.4h7M8.6 17.6h4.4" {...stroke} />
+        </Glyph>
       )
     case 'relations':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="9" cy="8.5" r="2.6" stroke="currentColor" strokeWidth="1.35" />
-          <circle cx="16" cy="9.2" r="2.2" stroke="currentColor" strokeWidth="1.35" />
-          <path d="M4.6 18.5c.7-2.8 2.6-4.3 5.4-4.3 2.8 0 4.7 1.5 5.4 4.3" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-          <path d="M14.2 14.6c1.7.2 3 1.3 3.6 3.4" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-        </svg>
+        <Glyph className={c}>
+          <circle cx="9" cy="8.6" r="2.5" fill="currentColor" fillOpacity="0.16" {...stroke} />
+          <circle cx="16" cy="9.2" r="2.1" {...stroke} />
+          <path d="M4.8 18.6c.7-2.7 2.6-4.2 5.2-4.2 2.7 0 4.6 1.5 5.2 4.2" {...stroke} />
+          <path d="M14.4 14.8c1.6.2 2.9 1.3 3.4 3.3" {...stroke} />
+        </Glyph>
       )
     case 'time':
       return (
-        <svg className={c} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="12" cy="13" r="7.2" stroke="currentColor" strokeWidth="1.35" />
-          <path d="M12 9.2V13l2.6 1.8" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-          <path d="M9.2 3.8h5.6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-        </svg>
+        <Glyph className={c}>
+          <circle cx="12" cy="13" r="7" fill="currentColor" fillOpacity="0.12" {...stroke} />
+          <path d="M12 9.4V13l2.5 1.7" {...stroke} />
+          <path d="M9.2 3.8h5.6" {...stroke} />
+        </Glyph>
       )
     default:
       return null

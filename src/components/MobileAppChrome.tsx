@@ -14,13 +14,14 @@ import { greetUser, namedCopy } from '../lib/userIdentity'
 import { navigateToSelectCompany } from '../lib/authRoutes'
 import { userNeedsCompanyPicker } from '../lib/companySelect'
 import { cn } from '../lib/utils'
+import { prefetchLauncherView } from '../lib/modulePrefetch'
 import {
   MobileModuleIcon,
   type MobileModuleIconId,
 } from './mobile/mobileModuleIcons'
 import { HeaderSystray } from './HeaderSystray'
 import { Button } from './ui/button'
-import { PlatformAdminBar } from './PlatformAdminBar'
+import { PlatformPanelIcon } from './PlatformAdminBar'
 
 export type MobileChromeView =
   | 'home'
@@ -66,7 +67,7 @@ const SCREEN_TITLE: Record<MobileChromeView, string> = {
   purchases: 'Compras',
   staff: 'Personal',
   analytics: 'Finanzas',
-  metas: 'Plan financiero',
+  metas: 'Finanzas',
   tasks: 'Tareas',
   projects: 'Proyectos',
   costs: 'Costos',
@@ -114,7 +115,6 @@ const PLATFORM_SHEET_LINKS: SheetLink[] = [
   { view: 'services', label: 'Servicios', icon: 'booking' },
   { view: 'settings', label: 'Enlace público', icon: 'booking' },
   { view: 'analytics', label: 'Finanzas', icon: 'analytics' },
-  { view: 'metas', label: 'Plan financiero', icon: 'analytics' },
   { view: 'assistant', label: 'VOS IA', icon: 'assistant' },
 ]
 
@@ -357,11 +357,7 @@ export function MobileAppChrome({
       >
         <div className="vos-mobile-header__bar vos-mobile-header__bar--actions">
           <div className="vos-mobile-header__leading">
-            {onReturnToPlatform ? (
-              <PlatformAdminBar compact onReturn={onReturnToPlatform} />
-            ) : showDock ? (
-              <span className="vos-mobile-header__spacer" aria-hidden />
-            ) : (
+            {showDock ? null : (
               <Button
                 type="button"
                 variant={view === homeView ? 'accent' : 'ghost'}
@@ -430,6 +426,9 @@ export function MobileAppChrome({
                 assistantOpen={assistantOpen}
                 backendDown={backendDown}
                 onRetryApi={onRetryApi}
+                onOpenApp={(view) => {
+                  if (isMobileChromeView(view)) onNavigate(view)
+                }}
                 variant="mobile"
               />
             ) : null}
@@ -540,14 +539,22 @@ export function MobileAppChrome({
               {onReturnToPlatform ? (
                 <button
                   type="button"
-                  className="vos-sheet__company-switch"
+                  className="vos-sheet__panel-return"
                   onClick={() => {
                     onSheetOpenChange(false)
                     onReturnToPlatform()
                   }}
                 >
-                  Volver al menú plataforma
-                  <span className="muted small">Salir de {companyLabel || 'esta empresa'}</span>
+                  <span className="vos-sheet__panel-return-icon" aria-hidden>
+                    <PlatformPanelIcon className="vos-sheet__panel-return-glyph" />
+                  </span>
+                  <span className="vos-sheet__panel-return-copy">
+                    <strong>Panel de plataforma</strong>
+                    <span>Salir de {companyLabel || 'esta empresa'}</span>
+                  </span>
+                  <span className="vos-sheet__panel-return-go" aria-hidden>
+                    →
+                  </span>
                 </button>
               ) : null}
               {user && userNeedsCompanyPicker(user) ? (
@@ -575,6 +582,11 @@ export function MobileAppChrome({
                             ? assistantOpen && 'vos-sheet__nav-tile--active'
                             : view === link.view && 'vos-sheet__nav-tile--active',
                         )}
+                        onPointerEnter={() => {
+                          if (baseUrl && link.view !== 'assistant') {
+                            prefetchLauncherView(baseUrl, link.view)
+                          }
+                        }}
                         onClick={() => pickSheetLink(link)}
                       >
                         <span className="vos-sheet__nav-tile-icon" aria-hidden>

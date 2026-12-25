@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect } from 'react'
 import { buildLauncherApps } from '../lib/appLauncher'
 import { namedCopy } from '../lib/userIdentity'
+import { prefetchLauncherView } from '../lib/modulePrefetch'
 import { AppLauncherIcon, LAUNCHER_GROUP_CLASS } from './AppLauncherIcon'
 
 export function AppMenuOverlay({
@@ -10,6 +11,7 @@ export function AppMenuOverlay({
   user = null,
   canViewFinance = false,
   canViewTasks = false,
+  baseUrl,
 }: {
   open: boolean
   onClose: () => void
@@ -17,6 +19,7 @@ export function AppMenuOverlay({
   user?: import('../api').AuthUser | null
   canViewFinance?: boolean
   canViewTasks?: boolean
+  baseUrl?: string
 }) {
   const apps = buildLauncherApps({ user, canViewFinance, canViewTasks })
 
@@ -65,6 +68,12 @@ export function AppMenuOverlay({
               <button
                 type="button"
                 className={`odoo-app-tile ${LAUNCHER_GROUP_CLASS[app.group]}`}
+                onPointerEnter={() => {
+                  if (baseUrl) prefetchLauncherView(baseUrl, app.view)
+                }}
+                onFocus={() => {
+                  if (baseUrl) prefetchLauncherView(baseUrl, app.view)
+                }}
                 onClick={() => {
                   onOpenApp(app.view)
                   onClose()

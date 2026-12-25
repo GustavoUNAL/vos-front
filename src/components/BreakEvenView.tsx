@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   fetchBreakEvenPlan,
+  fetchStockCapacity,
   type BreakEvenPlan,
   type BreakEvenProductPlan,
+  type StockCapacityPlan,
+  type StockCapacityProduct,
 } from '../api'
 import { formatCOP } from '../lib/money'
 import { ViewBootSplash } from './DataLoadingSplash'
@@ -29,6 +32,82 @@ function progressLabel(sold: number, target: number): string {
 
 function scrollToPlanSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function formatQty(value: number): string {
+  if (Number.isInteger(value)) return String(value)
+  return value.toLocaleString('es-CO', { maximumFractionDigits: 4 })
+}
+
+function CapacityCard({ product }: { product: StockCapacityProduct }) {
+  if (product.missingRecipe) {
+    return (
+      <article className="break-even__capacity-card">
+        <h3>{product.productName}</h3>
+        <p className="muted">Todavía no tiene receta, así que no se puede calcular.</p>
+      </article>
+    )
+  }
+
+  const limitText =
+    product.limitingNames.length > 0
+      ? `Lo limita ${product.limitingNames.slice(0, 3).join(', ')}${
+          product.limitingNames.length > 3
+            ? ` y ${product.limitingNames.length - 3} más`
+            : ''
+        }.`
+      : 'Hay stock para armarlos.'
+
+  return (
+    <article className="break-even__capacity-card">
+      <p className="break-even__kicker">Con el stock de hoy</p>
+      <h3>{product.productName}</h3>
+      <p className="break-even__capacity-hero">
+        <strong>{product.possibleUnits}</strong>
+        <span>perros alcanzan</span>
+      </p>
+      <p className="muted">{limitText}</p>
+      <div className="finance-analytics__kpi-grid">
+        <article className="finance-analytics__kpi">
+          <span className="finance-analytics__kpi-label">Venta posible</span>
+          <strong>{formatCOP(product.potentialSalesCOP)}</strong>
+        </article>
+        <article className="finance-analytics__kpi">
+          <span className="finance-analytics__kpi-label">Precio</span>
+          <strong>{formatCOP(product.salePriceCOP)}</strong>
+        </article>
+      </div>
+      <div className="data-table-wrap data-table-elevated">
+        <table className="data-table data-table-striped">
+          <thead>
+            <tr>
+              <th>Insumo</th>
+              <th className="num">Hay</th>
+              <th className="num">Por perro</th>
+              <th className="num">Alcanzan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {product.ingredients.map((row) => (
+              <tr
+                key={row.inventoryItemId}
+                className={row.limiting ? 'break-even__limit-row' : undefined}
+              >
+                <td>{row.name}</td>
+                <td className="num mono">
+                  {formatQty(row.stock)} {row.unit}
+                </td>
+                <td className="num mono">
+                  {formatQty(row.needPerUnit)} {row.unit}
+                </td>
+                <td className="num mono">{row.possibleUnits}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  )
 }
 
 function ProductPlan({
@@ -133,8 +212,15 @@ function ProductPlan({
   )
 }
 
-export function BreakEvenView({ baseUrl }: { baseUrl: string }) {
+export function BreakEvenView({
+  baseUrl,
+  embedded = false,
+}: {
+  baseUrl: string
+  embedded?: boolean
+}) {
   const [data, setData] = useState<BreakEvenPlan | null>(null)
+  const [capacity, setCapacity] = useState<StockCapacityPlan | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -142,10 +228,16 @@ export function BreakEvenView({ baseUrl }: { baseUrl: string }) {
     setLoading(true)
     setError(null)
     try {
-      setData(await fetchBreakEvenPlan(baseUrl))
+      const [plan, stock] = await Promise.all([
+        fetchBreakEvenPlan(baseUrl),
+        fetchStockCapacity(baseUrl),
+      ])
+      setData(plan)
+      setCapacity(stock)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el plan financiero')
       setData(null)
+      setCapacity(null)
     } finally {
       setLoading(false)
     }
@@ -155,9 +247,9 @@ export function BreakEvenView({ baseUrl }: { baseUrl: string }) {
     void load()
   }, [load])
 
-  if (loading && !data) {
+  if (loading && !data && !capacity) {
     return (
-      <div className={mobileViewClass('finance', 'finance-analytics break-even page-pane')}>
+      <div className={embedded ? 'break-even' : mobileViewClass('finance', 'finance-analytics break-even page-pane')}>
         <ViewBootSplash ready={false} label="Cargando plan financiero…" />
       </div>
     )
@@ -167,13 +259,17 @@ export function BreakEvenView({ baseUrl }: { baseUrl: string }) {
   const hervidos = data?.products.find((product) => product.kind === 'hervido')
 
   return (
-    <div className={mobileViewClass('finance', 'finance-analytics break-even page-pane')}>
+    <div className={embedded ? 'break-even' : mobileViewClass('finance', 'finance-analytics break-even page-pane')}>
       <header className="finance-analytics__head">
         <div>
-          <h1 className="finance-analytics__title">Plan financiero</h1>
+          {embedded ? (
+            <h2 className="finance-analytics__title">Plan financiero</h2>
+          ) : (
+            <h1 className="finance-analytics__title">Plan financiero</h1>
+          )}
           <p className="finance-analytics__lead muted">
-            Cuántos perros y hervidos hay que vender para pagar mano de obra y
-            servicios, sin arriendo y sin administración. Visible para dueños y
+            Cuántos perros alcanzan con el stock de hoy y cuántos hay que vender
+            para pagar mano de obra y servicios. Visible para dueños y
             administración.
           </p>
         </div>
@@ -184,9 +280,28 @@ export function BreakEvenView({ baseUrl }: { baseUrl: string }) {
 
       {error ? <p className="form-error">{error}</p> : null}
 
+      {capacity ? (
+        <section className="break-even__summary" id="plan-stock">
+          <p className="break-even__kicker">Análisis de stock</p>
+          <h2>Cuántos perros alcanzan</h2>
+          <p>
+            El cálculo usa la receta y lo que hay ahora en inventario. Cada
+            cifra asume que todo el stock se usa solo en ese producto.
+          </p>
+          <div className="break-even__capacity-grid">
+            {capacity.products.map((product) => (
+              <CapacityCard key={product.productId} product={product} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {data ? (
         <>
           <nav className="break-even__toc" aria-label="Contenido del plan">
+            <button type="button" onClick={() => scrollToPlanSection('plan-stock')}>
+              Stock de perros
+            </button>
             <button type="button" onClick={() => scrollToPlanSection('plan-objetivo')}>
               1. Objetivo
             </button>

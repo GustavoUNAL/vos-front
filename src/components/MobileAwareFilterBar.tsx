@@ -45,6 +45,15 @@ export function MobileAwareFilterBar({
     if (!isMobile) setOpen(false)
   }, [isMobile])
 
+  useEffect(() => {
+    if (!isMobile || !open) return
+    const panel = document.getElementById(panelId)
+    const input = panel?.querySelector<HTMLInputElement>(
+      'input[aria-label="Buscar por nombre o ID"], input[aria-label="Buscar por nombre"], input[type="search"]',
+    )
+    input?.focus()
+  }, [isMobile, open, panelId])
+
   if (!isMobile) {
     return <>{children}</>
   }

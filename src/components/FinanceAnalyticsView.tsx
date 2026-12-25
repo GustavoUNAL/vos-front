@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { canViewFinancialPlan } from '../lib/permissions'
+import { useSessionUser } from '../hooks/useSessionUser'
+import { BreakEvenView } from './BreakEvenView'
 import {
   fetchFinancialAnalytics,
   fetchMonthUtilities,
@@ -78,8 +81,19 @@ function formatRangeLabel(from: string, to: string): string {
   return `${fmt.format(a)} – ${fmt.format(b)}`
 }
 
-export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
+export function FinanceAnalyticsView({
+  baseUrl,
+  initialSection = 'resumen',
+}: {
+  baseUrl: string
+  initialSection?: 'resumen' | 'plan'
+}) {
   const first = useFirstName()
+  const user = useSessionUser()
+  const canPlan = canViewFinancialPlan(user)
+  const [section, setSection] = useState<'resumen' | 'plan'>(
+    initialSection === 'plan' && canPlan ? 'plan' : 'resumen',
+  )
   const today = bogotaToday()
   const initialWeek = weekRangeAround(today)
   const [dateFrom, setDateFrom] = useState(initialWeek.from)
@@ -123,6 +137,10 @@ export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    setSection(initialSection === 'plan' && canPlan ? 'plan' : 'resumen')
+  }, [canPlan, initialSection])
 
   const loadUtilities = useCallback(async () => {
     try {
@@ -238,13 +256,38 @@ export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
         <div>
           <h1 className="finance-analytics__title">Finanzas</h1>
           <p className="muted finance-analytics__lead">
-            {namedCopy(
-              first,
-              '{name}, aquí puede ver entradas, salidas y la utilidad estimada por día, semana o mes.',
-              'Entradas, salidas y utilidad estimada por día, semana o mes.',
-            )}
+            {section === 'plan'
+              ? 'Plan financiero, stock de perros y metas de venta.'
+              : namedCopy(
+                  first,
+                  '{name}, aquí puede ver entradas, salidas y la utilidad estimada por día, semana o mes.',
+                  'Entradas, salidas y utilidad estimada por día, semana o mes.',
+                )}
           </p>
         </div>
+        {canPlan ? (
+          <div className="view-toggle finance-analytics__sections" role="tablist" aria-label="Secciones de finanzas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'resumen'}
+              className={section === 'resumen' ? 'active' : ''}
+              onClick={() => setSection('resumen')}
+            >
+              Resumen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'plan'}
+              className={section === 'plan' ? 'active' : ''}
+              onClick={() => setSection('plan')}
+            >
+              Plan financiero
+            </button>
+          </div>
+        ) : null}
+        {section === 'resumen' ? (
         <div className="view-toggle finance-analytics__granularity" role="group" aria-label="Agrupación">
           {(['day', 'week', 'month'] as const).map((g) => (
             <button
@@ -260,8 +303,13 @@ export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
             </button>
           ))}
         </div>
+        ) : null}
       </header>
 
+      {section === 'plan' && canPlan ? (
+        <BreakEvenView baseUrl={baseUrl} embedded />
+      ) : (
+      <>
       <div className="finance-analytics__presets" role="group" aria-label="Rangos rápidos">
         {(
           [
@@ -705,6 +753,8 @@ export function FinanceAnalyticsView({ baseUrl }: { baseUrl: string }) {
       </section>
 
       <ViewBootSplash ready={!loading} label="Cargando análisis financiero…" />
+      </>
+      )}
     </div>
   )
 }
